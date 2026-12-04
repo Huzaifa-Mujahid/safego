@@ -1,0 +1,25 @@
+# .NET
+bin/
+obj/
+.vs/
+*.user
+appsettings.Development.json
+
+# Python
+__pycache__/
+.venv/
+.env
+
+# Node / Expo
+node_modules/
+.expo/
+mobile/.env
+
+# Chart images (Python output) — keep the .gitkeep
+backend/src/SafeGo.Api/wwwroot/charts/*
+!backend/src/SafeGo.Api/wwwroot/charts/.gitkeep
+
+# Never ignore .env.example files
+!.env.example
+!analysis/.env.example
+!mobile/.env.example

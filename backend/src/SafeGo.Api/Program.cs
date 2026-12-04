@@ -1,0 +1,114 @@
+using SafeGo.Api.Data;
+using SafeGo.Api.Persistence;
+using SafeGo.Api.Services;
+using SafeGo.Core.Graph;
+using SafeGo.Core.Routing;
+using SafeGo.Core.Storage;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ---------------------------------------------------------------------------
+// Dependency Injection
+// ---------------------------------------------------------------------------
+
+// Core singletons (pure DSA — no NuGet)
+builder.Services.AddSingleton<RoadGraph>(_ => SampleGraph.Build());
+builder.Services.AddSingleton<RouteFinder>();
+builder.Services.AddSingleton<JourneyStore>();
+
+// Persistence — Supabase in production, overridable in tests
+builder.Services.AddSingleton<IJourneyRepository, SupabaseJourneyRepository>();
+
+// Application service
+builder.Services.AddSingleton<JourneyService>();
+
+// ---------------------------------------------------------------------------
+// HTTP / API infrastructure
+// ---------------------------------------------------------------------------
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Return our standard { "message": "..." } shape for validation errors
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var firstError = context.ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .FirstOrDefault() ?? "Invalid request.";
+
+            return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new { message = firstError });
+        };
+    });
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new() { Title = "SafeGo API", Version = "v1" });
+});
+
+// CORS — allow any origin in Development so the phone on the LAN can call the API
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("DevCors", policy =>
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+});
+
+// Listen on 0.0.0.0:5000 so the phone on the same Wi-Fi can reach this API
+if (builder.Environment.IsDevelopment())
+    builder.WebHost.UseUrls("http://0.0.0.0:5000");
+
+// ---------------------------------------------------------------------------
+// Build the app
+// ---------------------------------------------------------------------------
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+    app.UseCors("DevCors");
+}
+
+// Global error handler — converts any unhandled exception to { "message": "..." }
+app.UseExceptionHandler(errApp =>
+{
+    errApp.Run(async ctx =>
+    {
+        var feature = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>();
+        var ex = feature?.Error;
+
+        ctx.Response.ContentType = "application/json";
+
+        if (ex is NoRouteFoundException)
+        {
+            ctx.Response.StatusCode = 404;
+            await ctx.Response.WriteAsJsonAsync(new { message = "No route found" });
+        }
+        else
+        {
+            ctx.Response.StatusCode = 500;
+            var msg = app.Environment.IsDevelopment() ? ex?.Message : "An unexpected error occurred.";
+            await ctx.Response.WriteAsJsonAsync(new { message = msg });
+        }
+    });
+});
+
+// Serve static files from wwwroot (charts/ will be here in Phase 5)
+app.UseStaticFiles();
+
+app.UseAuthorization();
+app.MapControllers();
+
+// ---------------------------------------------------------------------------
+// Startup: load existing journeys into memory
+// ---------------------------------------------------------------------------
+using (var scope = app.Services.CreateScope())
+{
+    var journeyService = scope.ServiceProvider.GetRequiredService<JourneyService>();
+    await journeyService.InitializeAsync();
+}
+
+app.Run();
+
+// Make Program accessible to WebApplicationFactory in tests
+public partial class Program { }
