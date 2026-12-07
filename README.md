@@ -24,7 +24,7 @@ Python (pandas, matplotlib, seaborn)
 | `analysis/` | Python pipeline: synthetic data, cleaning, EDA, charts and insights |
 | `database/` | `schema.sql` (tables + RLS) and `seed.sql` |
 | `Design/` | Approved UI designs (read-only) |
-| `docs/` | `DESIGN_NOTES.md`, `network_report.md` and the team plan / prompt files in `docs/team/` |
+| `docs/` | `DESIGN_NOTES.md`, `network_report.md`, and the 12 work-package prompts in `docs/team/prompts/` |
 
 ---
 
