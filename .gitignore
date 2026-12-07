@@ -9,6 +9,7 @@ appsettings.Development.json
 __pycache__/
 .venv/
 .env
+.pytest_cache/
 
 # Node / Expo
 node_modules/
@@ -18,6 +19,13 @@ mobile/.env
 # Chart images (Python output) — keep the .gitkeep
 backend/src/SafeGo.Api/wwwroot/charts/*
 !backend/src/SafeGo.Api/wwwroot/charts/.gitkeep
+
+# Analysis data files (generated locally) — keep the .gitkeep
+analysis/data/*
+!analysis/data/.gitkeep
+
+# Backend runtime logs (latency.csv is generated locally)
+backend/logs/
 
 # Never ignore .env.example files
 !.env.example

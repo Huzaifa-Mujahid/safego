@@ -305,6 +305,37 @@ EventProcessingWorker (BackgroundService, loops every ~200 ms)
 
 **Error JSON (all errors):** `{ "message": "No route found" }`
 
+#### 6.6.1 Contract clarifications (fixed in Phase 0)
+
+- **`GET /api/journeys/{id}/timeline`** -> `200` array of
+  ```json
+  { "eventType": "SOS", "priority": 1, "place": "D", "note": null, "timestamp": "2026-11-02T10:20:00Z" }
+  ```
+  in processing (time) order.
+- **`GET /api/journeys?userId=&sort=&date=&place=`**
+  - `userId` is required (`400` if empty).
+  - `sort` = `newest` (default) | `oldest`.
+  - `date` = `yyyy-MM-dd` returns journeys of THAT day only.
+  - `place` matches start, destination or any place on the route (case-insensitive).
+  - Items have the same shape as the Journey JSON (above).
+  - Invalid `sort` or `date` returns `400 { "message": "..." }`.
+- **`GET /api/dashboard/charts`** -> `200`
+  ```json
+  {
+    "generatedAt": "2026-11-02T10:00:00Z",
+    "insights": ["..."],
+    "charts": [
+      { "name": "sos_per_hour", "title": "SOS events per hour", "url": "/charts/sos_per_hour.png" }
+    ]
+  }
+  ```
+  `generatedAt` is `null` when there is no analysis yet. `url` is a **relative** path; the app
+  adds `API_URL`. An empty folder returns `charts: []` and `insights: []`.
+- **`POST /api/journeys/{id}/events`** accepts: `STARTED`, `LOCATION_UPDATE`, `IM_SAFE`,
+  `SAFETY_CHECK`, `DEVIATION`, `SOS`, `ARRIVED`.
+- **Latency log (Phase 7):** `backend/logs/latency.csv` with columns
+  `timestampUtc,method,path,status,durationMs`.
+
 ### 6.7 Alerts (simulated)
 `AlertService.NotifyContacts(journey)` writes an `alerts` log line and saves an `SOS` row in `journey_events`. In Phase 7 it also broadcasts through SignalR so the dashboard can show it live. No real SMS or calls.
 

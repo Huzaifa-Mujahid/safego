@@ -220,3 +220,15 @@ Remote Contact Monitor: separate view for trusted contacts tracking a traveler.
 - **Three-button stack** on Safety Check: Primary (filled) → Secondary (light fill) → Outlined.
 - Loading states, error states, empty states: **unclear** (not shown in any design).
 - Dashboard screen (charts): **unclear** (no design image provided for the chart/analytics dashboard).
+
+---
+
+## 9. Differences from ARCHITECTURE.md section 5.3 (noted in Phase 0)
+
+- The design has a **Contacts** tab. Trusted contacts are not part of the current backend scope,
+  so the bottom tabs are **Home, History, Dashboard** for now. A Contacts tab can be added later
+  without changing the other screens.
+- The design has **no Dashboard (charts) screen**; it is added because the Python analysis and
+  `GET /api/dashboard/charts` are part of the project.
+- The design does not show loading, error or empty states. These follow the same flat style
+  (white background, light-blue cards, navy text, 1px borders).
