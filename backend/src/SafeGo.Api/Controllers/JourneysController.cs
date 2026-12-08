@@ -7,17 +7,19 @@ namespace SafeGo.Api.Controllers;
 
 /// <summary>
 /// Handles journey CRUD operations.
-/// Controllers contain NO logic — they only call JourneyService.
+/// Controllers contain NO logic — they only call the services.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
 public class JourneysController : ControllerBase
 {
     private readonly JourneyService _service;
+    private readonly TimelineService _timeline;
 
-    public JourneysController(JourneyService service)
+    public JourneysController(JourneyService service, TimelineService timeline)
     {
         _service = service;
+        _timeline = timeline;
     }
 
     /// <summary>POST /api/journeys — create a new journey.</summary>
@@ -39,6 +41,15 @@ public class JourneysController : ControllerBase
             return NotFound(new { message = $"Journey '{id}' not found." });
 
         return Ok(MapResponse(journey));
+    }
+
+    /// <summary>GET /api/journeys/{id}/timeline — events in processing order.</summary>
+    [HttpGet("{id}/timeline")]
+    public async Task<IActionResult> GetTimeline(string id)
+    {
+        // JourneyNotFoundException is turned into a 404 by the global error handler.
+        var events = await _timeline.GetTimelineAsync(id);
+        return Ok(events.Select(TimelineEventDto.From));
     }
 
     // maps a Journey model to the API response shape

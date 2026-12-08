@@ -1,5 +1,6 @@
 using SafeGo.Api.Persistence;
 using SafeGo.Core.Events;
+using SafeGo.Core.History;
 using SafeGo.Core.Models;
 using SafeGo.Core.Storage;
 
@@ -16,17 +17,20 @@ public class EventProcessingWorker : BackgroundService
     private readonly EventProcessor _processor;
     private readonly IJourneyRepository _repo;
     private readonly JourneyStore _store;
+    private readonly JourneyTimelines _timelines;
     private readonly ILogger<EventProcessingWorker> _logger;
 
     public EventProcessingWorker(
         EventProcessor processor,
         IJourneyRepository repo,
         JourneyStore store,
+        JourneyTimelines timelines,
         ILogger<EventProcessingWorker> logger)
     {
         _processor = processor;
         _repo = repo;
         _store = store;
+        _timelines = timelines;
         _logger = logger;
     }
 
@@ -76,6 +80,10 @@ public class EventProcessingWorker : BackgroundService
     private async Task ProcessAsync(JourneyEvent journeyEvent)
     {
         await _repo.SaveEventAsync(journeyEvent);
+
+        // Phase 3: the event also joins the in-memory linked-list timeline.
+        _timelines.Append(journeyEvent.JourneyId, journeyEvent);
+
         await UpdateStatusAsync(journeyEvent);
     }
 

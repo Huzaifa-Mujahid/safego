@@ -2,6 +2,7 @@
 using SafeGo.Api.Persistence;
 using SafeGo.Api.Services;
 using SafeGo.Core.Events;
+using SafeGo.Core.History;
 using SafeGo.Core.Models;
 using SafeGo.Core.Storage;
 
@@ -22,8 +23,9 @@ public class EventWorkerTests
         await repo.SaveAsync(second);
 
         var processor = new EventProcessor();
+        var timelines = new JourneyTimelines();
         var worker = new EventProcessingWorker(
-            processor, repo, store, NullLogger<EventProcessingWorker>.Instance);
+            processor, repo, store, timelines, NullLogger<EventProcessingWorker>.Instance);
 
         return (worker, repo, store, processor);
     }
@@ -79,4 +81,5 @@ public class EventWorkerTests
         Assert.Equal(0, processed);
     }
 }
+
 

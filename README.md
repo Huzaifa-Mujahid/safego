@@ -115,6 +115,29 @@ cd backend && dotnet test
 cd analysis && pytest
 ```
 
+### Phase 2/3 demo (events + timeline)
+
+```bash
+# 1. create a journey (the response gives the id, e.g. J-101)
+curl -s -X POST http://localhost:5000/api/journeys \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"U-1","start":"Home","destination":"Uni"}'
+
+# 2. two normal events, then an SOS
+curl -s -X POST http://localhost:5000/api/journeys/J-101/events \
+  -H "Content-Type: application/json" -d '{"eventType":"LOCATION_UPDATE","place":"B"}'
+curl -s -X POST http://localhost:5000/api/journeys/J-101/events \
+  -H "Content-Type: application/json" -d '{"eventType":"IM_SAFE","place":"B"}'
+curl -s -X POST http://localhost:5000/api/journeys/J-101/events \
+  -H "Content-Type: application/json" -d '{"eventType":"SOS","place":"D","note":"need help"}'
+
+# 3. wait about half a second for the worker, then read the timeline
+curl -s http://localhost:5000/api/journeys/J-101/timeline
+```
+
+The SOS row appears **first** even though it was sent last: the priority queue is always
+emptied before the normal queue. Each POST returns `202 {accepted,priority}`.
+
 ---
 
 ## Development phases

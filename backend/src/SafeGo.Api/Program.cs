@@ -3,6 +3,7 @@ using SafeGo.Api.Persistence;
 using SafeGo.Api.Services;
 using SafeGo.Core.Events;
 using SafeGo.Core.Graph;
+using SafeGo.Core.History;
 using SafeGo.Core.Routing;
 using SafeGo.Core.Storage;
 
@@ -28,6 +29,10 @@ builder.Services.AddSingleton<EventProcessor>();
 builder.Services.AddSingleton<EventService>();
 builder.Services.AddSingleton<EventProcessingWorker>();
 builder.Services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EventProcessingWorker>());
+
+// Phase 3 — linked-list timelines and the timeline endpoint
+builder.Services.AddSingleton<JourneyTimelines>();
+builder.Services.AddSingleton<TimelineService>();
 
 // Dashboard charts read from wwwroot/charts (written by the Python analysis)
 builder.Services.AddSingleton<IChartCatalogService, ChartCatalogService>();
@@ -121,6 +126,17 @@ using (var scope = app.Services.CreateScope())
 {
     var journeyService = scope.ServiceProvider.GetRequiredService<JourneyService>();
     await journeyService.InitializeAsync();
+
+    // Phase 3: rebuild every in-memory timeline from the stored events (in time order).
+    var store = scope.ServiceProvider.GetRequiredService<JourneyStore>();
+    var timelines = scope.ServiceProvider.GetRequiredService<JourneyTimelines>();
+    var repository = scope.ServiceProvider.GetRequiredService<IJourneyRepository>();
+
+    foreach (var journey in store.All())
+    {
+        var storedEvents = await repository.GetEventsAsync(journey.Id);
+        timelines.FillIfEmpty(journey.Id, storedEvents);
+    }
 }
 
 app.Run();
