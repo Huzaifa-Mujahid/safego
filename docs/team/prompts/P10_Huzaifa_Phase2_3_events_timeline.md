@@ -19,7 +19,7 @@ event pipeline and the linked-list timeline.
 - No new NuGet packages. No secrets in code. Short comments in simple English.
 - XML doc comments with time complexity on public Core methods.
 - Controllers contain no logic: parse, call one service, return a status code.
-- Work on branch `feature/backend-history`. Commit after Part A and after Part B.
+- Work directly on `main`. Commit after Part A and after Part B.
 
 ## Files you will touch
 - `backend/src/SafeGo.Core/Models/JourneyEvent.cs` (new), `EventPriority.cs` (new),
@@ -95,9 +95,10 @@ All SQL stays in Persistence.
 `dotnet test` is green and Swagger shows a `202` for `POST /api/journeys/{id}/events`.
 Commit:
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(events): queue and priority queue processing"
-git push origin feature/backend-history
+git push origin main
 ```
 
 ---
@@ -145,8 +146,9 @@ LOCATION_UPDATE x2 then SOS, wait, open the timeline).
 
 Commit:
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(timeline): linked list event history"
-git push origin feature/backend-history
+git push origin main
 ```
-Then open a Pull Request to `main`.
+Then tell the lead that `main` is updated.

@@ -6,7 +6,7 @@ This prompt continues after Phase A works with mock data.
 ## Context you must read first
 - `ARCHITECTURE.md` - sections 5.3, 5.4, 6.5 and 6.6.
 - `docs/DESIGN_NOTES.md` and `Design/5.png`, `6.png`, `7.png`, `8.png`.
-- Phase A is already on your branch: contexts, `journeyApi.js`, mocks and the route flow work with
+- Phase A is already on `main`: contexts, `journeyApi.js`, mocks and the route flow work with
   `USE_MOCK = true`. Do not change unrelated files.
 
 ## Rules
@@ -67,8 +67,9 @@ changed and how to test.
 
 ## After Cursor finishes (run in terminal)
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(mobile): phase B active journey and sos"
-git push origin feature/mobile-journey
+git push origin main
 ```
-Then open a Pull Request to `main`. Do not commit `mobile/.env` or `node_modules`.
+Then tell the lead that `main` is updated. Do not commit `mobile/.env` or `node_modules`.

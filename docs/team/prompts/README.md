@@ -5,15 +5,18 @@ git steps. Phase 0 is already pushed to `main`, so start with P01.
 
 ## How to use
 
-1. `git checkout main && git pull origin main`
-2. Create the branch given in the prompt (the git steps are at the end of every file).
-3. Copy **one prompt at a time** and paste it into Cursor (Agent mode).
-4. Run the tests listed under "Definition of done".
-5. Commit + push, then open a Pull Request.
-6. Give the next prompt only after the current one is tested and merged.
+1. `git pull origin main` (always, before you start).
+2. Copy **one prompt at a time** and paste it into Cursor (Agent mode).
+3. Run the tests listed under "Definition of done".
+4. Commit and push **straight to `main`** (the exact commands are at the end of every file).
+5. Post in the group: "main updated, please pull".
+6. Give the next prompt only after the current one is tested and pushed.
 
 > If a prompt has **Part 1 / Part 2**, do not paste the whole file at once.
-> Finish Part 1 -> test -> commit -> then start Part 2.
+> Finish Part 1 -> test -> push -> then start Part 2.
+
+> Working directly on `main` means no review gate. So the rules are strict:
+> always pull before you start, always pull before you push, and never push a red test.
 
 ## The 12 prompts
 
@@ -37,7 +40,7 @@ git steps. Phase 0 is already pushed to `main`, so start with P01.
 ### Wave 1 - today, all in parallel
 - P01 (Abdullah A)
 - P04 (Aliyan A)
-- P07 (Aimen A+B)
+- P07 (Aimen A+B) - already pushed (`c0c596a`)
 - P10 (Huzaifa Phase 2+3)
 
 ### Wave 2 - after Wave 1
@@ -47,11 +50,11 @@ git steps. Phase 0 is already pushed to `main`, so start with P01.
 
 ### Wave 3 - after Wave 2
 - P03 (Abdullah C+D) - after P02
-- P06 (Aliyan C, real API) - after P10 is merged
-- P08 (Aimen C, real API) - after P11 + P03 are merged
+- P06 (Aliyan C, real API) - after P10 is on `main`
+- P08 (Aimen C, real API) - after P11 + P03 are on `main`
 - P09 (Aimen CN report, part 1) - any time
 
-### Wave 4 - after everything is merged
+### Wave 4 - after everything is pushed
 - P12 (Huzaifa Phase 7)
 - P09 part 2 (finish the CN report) - after P12, when `latency.csv` exists
 
@@ -68,8 +71,11 @@ last.
 
 ## Important rules
 
-- Run `git pull origin main` before every prompt.
+- Run `git pull origin main` before every prompt, and again right before you push.
+- If the push is rejected: `git pull --rebase origin main`, fix any conflict, then push again.
 - Never commit `.env`, the connection string, `node_modules`, `bin`, `obj`, `__pycache__`,
   data CSV files or chart PNGs.
+- Commit with your own name and email (`git config user.name`, `git config user.email` in this
+  clone). Never push from someone else's account.
 - Run the tests after every prompt; do not push with a red test.
-- After a merge, post in the group: "main updated, everyone pull".
+- After a push, post in the group: "main updated, everyone pull".

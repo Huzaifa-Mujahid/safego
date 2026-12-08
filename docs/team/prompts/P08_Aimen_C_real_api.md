@@ -4,10 +4,10 @@ You are working on ONE part of **SafeGo**: the mobile HISTORY and DASHBOARD scre
 This prompt switches both screens from mock data to the real backend.
 
 ## Start only after
-- Huzaifa's Phase 4 (history endpoint) is merged into `main`.
-- Abdullah's Phase D (dashboard API) is merged and he has run `python run_analysis.py`, so the
+- Huzaifa's Phase 4 (history endpoint) is pushed to `main`.
+- Abdullah's Phase D (dashboard API) is pushed to `main` and he has run `python run_analysis.py`, so the
   PNG files and `insights.json` exist in `backend/src/SafeGo.Api/wwwroot/charts/`.
-- You have pulled `main` and merged it into your branch.
+- You have pulled the latest `main`.
 - The backend is running and the phone is on the same Wi-Fi.
 
 ## Context you must read first
@@ -57,8 +57,9 @@ Run `npx expo start`, no errors/warnings. Summarize what you tested.
 
 ## After Cursor finishes (run in terminal)
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(mobile): phase C real history and dashboard"
-git push origin feature/mobile-history-dashboard
+git push origin main
 ```
-Then update / open the Pull Request to `main`. Do not commit `mobile/.env` or `node_modules`.
+Then tell the lead that `main` is updated. Do not commit `mobile/.env` or `node_modules`.

@@ -48,7 +48,7 @@ what the backend does).
 
 ### B) HistoryScreen
 - `userId` comes from `UserContext` (`import { useUser } from "../context/UserContext"`).
-  If that file does not exist yet on your branch, use a temporary constant `"U-1"` and tell me.
+  If that file does not exist yet on `main`, use a temporary constant `"U-1"` and tell me.
 - Journey list (`FlatList`): each card shows route text (Home > B > D > Uni), start/destination,
   date and time, ETA, and a status badge (ACTIVE, COMPLETED, SOS with different colors).
   Tap opens JourneyDetail with `{ journeyId }`.
@@ -72,9 +72,10 @@ what the backend does).
 
 ### Commit Part 1
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(mobile): phase A history and journey detail"
-git push -u origin feature/mobile-history-dashboard
+git push origin main
 ```
 
 ---
@@ -108,15 +109,16 @@ Mock mode: 3 charts whose url points to a public placeholder image (any https im
 
 ### Commit Part 2
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(mobile): phase B dashboard"
-git push origin feature/mobile-history-dashboard
+git push origin main
 ```
 
 ---
 
 ## Final definition of done
 Run `npx expo start`, make sure there are no errors/warnings, and summarize every file changed and
-how I should test both parts. Then open a Pull Request to `main`.
+how I should test both parts. Then tell the lead that `main` is updated.
 
 Do not commit `mobile/.env` or `node_modules`.

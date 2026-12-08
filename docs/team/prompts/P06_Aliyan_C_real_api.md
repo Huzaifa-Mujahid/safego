@@ -4,8 +4,8 @@ You are working on ONE part of **SafeGo**, a 4-person university project: the mo
 This prompt switches the journey screens from mock data to the real backend.
 
 ## Start only after
-- Huzaifa's Phase 3 (timeline endpoint) is merged into `main`.
-- You have pulled `main` and merged it into your branch.
+- Huzaifa's Phase 3 (timeline endpoint) is pushed to `main`.
+- You have pulled the latest `main`.
 - The backend is running on the laptop and the phone is on the same Wi-Fi.
 
 ## Context you must read first
@@ -61,9 +61,10 @@ Run `npx expo start` and make sure there are no errors/warnings.
 
 ## After Cursor finishes (run in terminal)
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(mobile): phase C real api and polish"
-git push origin feature/mobile-journey
+git push origin main
 ```
-Then update the Pull Request / open it if not open yet. Do not commit `mobile/.env` or
+Then tell the lead that `main` is updated. Do not commit `mobile/.env` or
 `node_modules`.

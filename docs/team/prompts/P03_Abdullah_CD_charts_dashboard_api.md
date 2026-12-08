@@ -9,7 +9,7 @@ This prompt finishes the Python analysis and adds the C# endpoint that serves th
 ## Context you must read first
 - `ARCHITECTURE.md` - sections 6.6 (dashboard contract), 8.4 (chart list) and 8.5 (output folder).
 - `docs/DESIGN_NOTES.md` - colors to use in charts.
-- Phase B is already on your branch: `cleaning.py` and `eda.py` work and have tests.
+- Phase B is already on `main`: `cleaning.py` and `eda.py` work and have tests.
 - `backend/src/SafeGo.Api/Controllers/DashboardController.cs` is still a 501 stub.
 - `appsettings.json` already has `"Charts": { "Folder": "wwwroot/charts" }`.
 
@@ -77,11 +77,12 @@ pytest
 ```
 Show the created file list (8 PNGs + insights.json). Then commit:
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(analysis): phase C charts and run_analysis"
-git push origin feature/analysis
+git push origin main
 ```
-Then open the first Pull Request to `main` (analysis A-C). Chart PNGs are git-ignored, do not commit
+Then tell the lead that `main` is updated (analysis A-C). Chart PNGs are git-ignored, do not commit
 them. Do not commit `data/*.csv`, `.env` or `__pycache__`.
 
 ---
@@ -149,9 +150,10 @@ python run_analysis.py
 Start the backend, open `/api/dashboard/charts` and one `/charts/*.png` in the browser.
 Paste the JSON response. Then commit:
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(api): dashboard charts endpoint"
-git push origin feature/analysis
+git push origin main
 ```
-Then open the second Pull Request to `main` (dashboard API). Do not commit chart PNGs or
+Then tell the lead that `main` is updated (dashboard API). Do not commit chart PNGs or
 `insights.json` (git-ignored).

@@ -90,8 +90,9 @@ Show `head()` of both CSV files, then summarize the files changed.
 
 ## After Cursor finishes (run in terminal)
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(analysis): phase A data layer and synthetic data"
-git push -u origin feature/analysis
+git push origin main
 ```
-Then open a Pull Request to `main`. Do not commit `.env`, `data/*.csv` or `__pycache__`.
+Then tell the lead that `main` is updated. Do not commit `.env`, `data/*.csv` or `__pycache__`.

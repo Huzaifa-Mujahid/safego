@@ -4,7 +4,7 @@ You are the lead developer on **SafeGo** (4-person university project).
 This prompt implements the history sorting, searching and the history endpoint.
 
 ## Start only after
-Phase 2 + 3 (P10) are merged into `main` and you have pulled `main`.
+Phase 2 + 3 (P10) are pushed to `main` and you have pulled `main`.
 
 ## Context you must read first
 - `ARCHITECTURE.md` - sections 6.2, 6.3 and 6.6 (history query contract).
@@ -78,8 +78,9 @@ date and place filters). Paste the Swagger result.
 
 ## After Cursor finishes (run in terminal)
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(history): merge sort and binary search"
-git push origin feature/backend-history
+git push origin main
 ```
-Then open a Pull Request to `main` and tell Aimen the history endpoint is ready.
+Then tell Aimen the history endpoint is ready.

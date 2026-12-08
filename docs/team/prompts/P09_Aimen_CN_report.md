@@ -4,7 +4,7 @@ You are working on ONE part of **SafeGo**: the Computer Networks report for the 
 submission.
 
 > This prompt has two parts. You can do **Part 1** immediately (while waiting for the backend
-> phases). Do **Part 2** only after Huzaifa's Phase 7 is merged and `backend/logs/latency.csv`
+> phases). Do **Part 2** only after Huzaifa's Phase 7 is pushed to `main` and `backend/logs/latency.csv`
 > exists.
 
 ## Context you must read first
@@ -62,7 +62,7 @@ submission.
 - Add one short README line inside the report explaining where screenshots go.
 
 ### PART 2 - finish the report
-After Phase 7 is merged:
+After Phase 7 is pushed to `main`:
 - Run `python latency_summary.py` and replace the `[RESULT]` placeholders with the real table.
 - Capture the Wireshark screenshots, save them in `docs/network_screenshots/`, and replace the
   `[SCREENSHOT]` placeholders with the file names and captions.
@@ -76,14 +76,16 @@ At the end of Part 2, confirm that no `[SCREENSHOT]` or `[RESULT]` placeholder i
 ## After Cursor finishes (run in terminal)
 Part 1:
 ```
+git pull --rebase origin main
 git add .
 git commit -m "docs(network): report part 1 and latency tool"
-git push origin feature/mobile-history-dashboard
+git push origin main
 ```
 Part 2:
 ```
+git pull --rebase origin main
 git add .
 git commit -m "docs(network): finish report with real results"
-git push origin feature/mobile-history-dashboard
+git push origin main
 ```
 Do not commit screenshots that contain secrets or personal data.

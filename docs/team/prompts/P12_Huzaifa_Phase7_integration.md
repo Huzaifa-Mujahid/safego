@@ -1,10 +1,10 @@
 # P12 - Huzaifa - Phase 7: SignalR, latency log, scripts and final polish
 
 You are the lead developer on **SafeGo** (4-person university project).
-This prompt is the final integration after every other Pull Request is merged.
+This prompt is the final integration after every other part is pushed to `main`.
 
 ## Start only after
-- ALL other prompts are merged into `main`: analysis, dashboard API, mobile journey flow,
+- ALL other prompts are pushed to `main`: analysis, dashboard API, mobile journey flow,
   mobile history/dashboard and the CN report base.
 - You have pulled `main` and the full test suite is green.
 
@@ -75,6 +75,7 @@ Print the final folder tree and a short summary of what changed.
 
 ## After Cursor finishes (run in terminal)
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat: phase 7 real-time alerts, latency log and polish"
 git push origin main

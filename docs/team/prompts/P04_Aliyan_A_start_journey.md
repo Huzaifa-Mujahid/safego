@@ -25,7 +25,7 @@ You are working on ONE part of **SafeGo**, a 4-person university project: the mo
 - `mobile/src/context/UserContext.js`, `JourneyContext.js`, `JourneyProviders.js`
 - `mobile/src/services/journeyApi.js`
 - `mobile/src/mocks/journeyMocks.js`
-- `mobile/App.js` - ONLY add the `<JourneyProviders>` wrapper (one change, mention it in the PR)
+- `mobile/App.js` - ONLY add the `<JourneyProviders>` wrapper (one change, mention it in the commit message)
 
 ## Task
 
@@ -91,8 +91,9 @@ Run `npx expo start` and make sure there are no errors/warnings. Summarize the f
 
 ## After Cursor finishes (run in terminal)
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(mobile): phase A start journey flow"
-git push -u origin feature/mobile-journey
+git push origin main
 ```
 Do not commit `mobile/.env` or `node_modules`.

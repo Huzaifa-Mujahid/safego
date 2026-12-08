@@ -1,12 +1,12 @@
 # P02 - Abdullah - Analysis Phase B: cleaning + EDA
 
 You are working on ONE part of **SafeGo**, a 4-person university project.
-This prompt continues the Python analysis after Phase A is merged.
+This prompt continues the Python analysis after Phase A is pushed to `main`.
 
 ## Context you must read first
 - `ARCHITECTURE.md` - sections 8.2 and 8.3 (pipeline, cleaning, feature engineering).
 - `analysis/cleaning.py` and `analysis/eda.py` are still one-line stubs.
-- Phase A is already on your branch: `config.py`, `routes.py`, `generate_data.py`, `db.py` work
+- Phase A is already on `main`: `config.py`, `routes.py`, `generate_data.py`, `db.py` work
   and the CSV files exist in `analysis/data/`.
 
 ## Rules
@@ -70,8 +70,9 @@ Summarize the files changed.
 
 ## After Cursor finishes (run in terminal)
 ```
+git pull --rebase origin main
 git add .
 git commit -m "feat(analysis): phase B cleaning and eda"
-git push origin feature/analysis
+git push origin main
 ```
 Do not commit `data/*.csv`, `.env` or `__pycache__`.
