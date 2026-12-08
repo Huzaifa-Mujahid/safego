@@ -22,6 +22,9 @@ builder.Services.AddSingleton<IJourneyRepository, SupabaseJourneyRepository>();
 // Application service
 builder.Services.AddSingleton<JourneyService>();
 
+// Dashboard charts read from wwwroot/charts (written by the Python analysis)
+builder.Services.AddSingleton<IChartCatalogService, ChartCatalogService>();
+
 // ---------------------------------------------------------------------------
 // HTTP / API infrastructure
 // ---------------------------------------------------------------------------
