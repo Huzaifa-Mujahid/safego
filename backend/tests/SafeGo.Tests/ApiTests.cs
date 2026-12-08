@@ -89,4 +89,82 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
         public int EtaMinutes { get; set; }
         public List<string> Route { get; set; } = new();
     }
+
+    private async Task<string> CreateJourneyForAsync(string userId)
+    {
+        var response = await _factory.CreateClient().PostAsJsonAsync(
+            "/api/journeys",
+            new { userId, start = "Home", destination = "Uni" });
+        response.EnsureSuccessStatusCode();
+
+        var journey = await response.Content.ReadFromJsonAsync<JourneyResponseDto>();
+        return journey!.Id;
+    }
+
+    [Fact]
+    public async Task GetHistory_ReturnsUserJourneys_NewestFirst()
+    {
+        string userId = "U-history-1";
+        string first = await CreateJourneyForAsync(userId);
+        string second = await CreateJourneyForAsync(userId);
+
+        var response = await _factory.CreateClient()
+            .GetAsync($"/api/journeys?userId={userId}&sort=newest");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var history = await response.Content.ReadFromJsonAsync<List<JourneyResponseDto>>();
+        Assert.NotNull(history);
+        Assert.Equal(2, history.Count);
+        Assert.Equal(second, history[0].Id);
+        Assert.Equal(first, history[1].Id);
+    }
+
+    [Fact]
+    public async Task GetHistory_WithoutUserId_Returns400()
+    {
+        var response = await _factory.CreateClient().GetAsync("/api/journeys");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetHistory_BadDate_Returns400()
+    {
+        var response = await _factory.CreateClient()
+            .GetAsync("/api/journeys?userId=U-1&date=not-a-date");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetHistory_BadSort_Returns400()
+    {
+        var response = await _factory.CreateClient()
+            .GetAsync("/api/journeys?userId=U-1&sort=sideways");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetHistory_DateAndPlaceFilters_Work()
+    {
+        string userId = "U-history-2";
+        string journeyId = await CreateJourneyForAsync(userId);
+        string today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+
+        var byDate = await _factory.CreateClient()
+            .GetAsync($"/api/journeys?userId={userId}&date={today}&place=Uni");
+        var byWrongPlace = await _factory.CreateClient()
+            .GetAsync($"/api/journeys?userId={userId}&place=Island");
+
+        Assert.Equal(HttpStatusCode.OK, byDate.StatusCode);
+        var matches = await byDate.Content.ReadFromJsonAsync<List<JourneyResponseDto>>();
+        Assert.NotNull(matches);
+        Assert.Contains(matches, j => j.Id == journeyId);
+
+        var none = await byWrongPlace.Content.ReadFromJsonAsync<List<JourneyResponseDto>>();
+        Assert.NotNull(none);
+        Assert.Empty(none);
+    }
 }

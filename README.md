@@ -138,6 +138,26 @@ curl -s http://localhost:5000/api/journeys/J-101/timeline
 The SOS row appears **first** even though it was sent last: the priority queue is always
 emptied before the normal queue. Each POST returns `202 {accepted,priority}`.
 
+### Phase 4 demo (history)
+
+```bash
+# newest first (default)
+curl -s "http://localhost:5000/api/journeys?userId=U-1&sort=newest"
+
+# only one day
+curl -s "http://localhost:5000/api/journeys?userId=U-1&date=2026-11-02"
+
+# any place on the route (case-insensitive, partial text works)
+curl -s "http://localhost:5000/api/journeys?userId=U-1&place=Uni"
+
+# both filters, oldest first
+curl -s "http://localhost:5000/api/journeys?userId=U-1&sort=oldest&date=2026-11-02&place=B"
+```
+
+An empty `userId`, an unknown `sort` or a malformed `date` returns
+`400 { "message": "..." }`. The list is merge-sorted by `createdAt` (ascending, stable),
+the day filter uses two binary searches and the place filter is a linear scan.
+
 ---
 
 ## Development phases

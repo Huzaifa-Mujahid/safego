@@ -34,6 +34,9 @@ builder.Services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EventP
 builder.Services.AddSingleton<JourneyTimelines>();
 builder.Services.AddSingleton<TimelineService>();
 
+// Phase 4 — history (merge sort + binary search)
+builder.Services.AddSingleton<HistoryQueryService>();
+
 // Dashboard charts read from wwwroot/charts (written by the Python analysis)
 builder.Services.AddSingleton<IChartCatalogService, ChartCatalogService>();
 
@@ -103,6 +106,12 @@ app.UseExceptionHandler(errApp =>
         {
             ctx.Response.StatusCode = 404;
             await ctx.Response.WriteAsJsonAsync(new { message = "Journey not found" });
+        }
+        else if (ex is ArgumentException argument)
+        {
+            // Bad query values (history filters, event types): a clean 400, not a 500.
+            ctx.Response.StatusCode = 400;
+            await ctx.Response.WriteAsJsonAsync(new { message = argument.Message });
         }
         else
         {

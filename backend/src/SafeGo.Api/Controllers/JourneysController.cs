@@ -15,11 +15,16 @@ public class JourneysController : ControllerBase
 {
     private readonly JourneyService _service;
     private readonly TimelineService _timeline;
+    private readonly HistoryQueryService _history;
 
-    public JourneysController(JourneyService service, TimelineService timeline)
+    public JourneysController(
+        JourneyService service,
+        TimelineService timeline,
+        HistoryQueryService history)
     {
         _service = service;
         _timeline = timeline;
+        _history = history;
     }
 
     /// <summary>POST /api/journeys — create a new journey.</summary>
@@ -50,6 +55,21 @@ public class JourneysController : ControllerBase
         // JourneyNotFoundException is turned into a 404 by the global error handler.
         var events = await _timeline.GetTimelineAsync(id);
         return Ok(events.Select(TimelineEventDto.From));
+    }
+
+    /// <summary>
+    /// GET /api/journeys?userId=&amp;sort=&amp;date=&amp;place= — the user's history.
+    /// 400 (from the global handler) when userId, sort or date is invalid.
+    /// </summary>
+    [HttpGet]
+    public IActionResult GetHistory(
+        [FromQuery] string? userId,
+        [FromQuery] string? sort,
+        [FromQuery] string? date,
+        [FromQuery] string? place)
+    {
+        var journeys = _history.Query(userId, sort, date, place);
+        return Ok(journeys.Select(MapResponse));
     }
 
     // maps a Journey model to the API response shape
