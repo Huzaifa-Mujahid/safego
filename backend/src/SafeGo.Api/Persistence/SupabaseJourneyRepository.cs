@@ -82,6 +82,75 @@ public class SupabaseJourneyRepository : IJourneyRepository
         return list.AsReadOnly();
     }
 
+    /// <summary>Inserts one journey event and fills its Id.</summary>
+    public async Task SaveEventAsync(JourneyEvent journeyEvent)
+    {
+        const string sql = """
+            INSERT INTO journey_events (journey_id, event_type, priority, place, note, is_synthetic, created_at)
+            VALUES (@journeyId, @eventType, @priority, @place, @note, @isSynthetic, @createdAt)
+            RETURNING id
+            """;
+
+        await using var cmd = _dataSource.CreateCommand(sql);
+        cmd.Parameters.AddWithValue("journeyId", journeyEvent.JourneyId);
+        cmd.Parameters.AddWithValue("eventType", journeyEvent.EventType);
+        cmd.Parameters.AddWithValue("priority", (short)journeyEvent.Priority);
+        cmd.Parameters.AddWithValue("place", (object?)journeyEvent.Place ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("note", (object?)journeyEvent.Note ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("isSynthetic", journeyEvent.IsSynthetic);
+        cmd.Parameters.AddWithValue("createdAt", journeyEvent.CreatedAt);
+
+        journeyEvent.Id = (long)(await cmd.ExecuteScalarAsync()
+            ?? throw new InvalidOperationException("Inserting the event returned no id."));
+    }
+
+    /// <summary>Returns the events of one journey, oldest first.</summary>
+    public async Task<IReadOnlyList<JourneyEvent>> GetEventsAsync(string journeyId)
+    {
+        const string sql = """
+            SELECT id, journey_id, event_type, priority, place, note, is_synthetic, created_at
+            FROM journey_events
+            WHERE journey_id = @journeyId
+            ORDER BY created_at, id
+            """;
+
+        await using var cmd = _dataSource.CreateCommand(sql);
+        cmd.Parameters.AddWithValue("journeyId", journeyId);
+
+        await using var reader = await cmd.ExecuteReaderAsync();
+
+        var list = new List<JourneyEvent>();
+        while (await reader.ReadAsync())
+            list.Add(MapEventRow(reader));
+
+        return list.AsReadOnly();
+    }
+
+    /// <summary>Updates the status of one journey.</summary>
+    public async Task UpdateStatusAsync(string journeyId, string status)
+    {
+        const string sql = "UPDATE journeys SET status = @status WHERE id = @id";
+
+        await using var cmd = _dataSource.CreateCommand(sql);
+        cmd.Parameters.AddWithValue("status", status);
+        cmd.Parameters.AddWithValue("id", journeyId);
+
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    // maps a data-reader row to a JourneyEvent object
+    private static JourneyEvent MapEventRow(NpgsqlDataReader r) => new()
+    {
+        Id          = r.GetInt64(0),
+        JourneyId   = r.GetString(1),
+        EventType   = r.GetString(2),
+        Priority    = (EventPriority)r.GetInt16(3),
+        Place       = r.IsDBNull(4) ? null : r.GetString(4),
+        Note        = r.IsDBNull(5) ? null : r.GetString(5),
+        IsSynthetic = r.GetBoolean(6),
+        CreatedAt   = r.GetDateTime(7),
+    };
+
     // maps a data-reader row to a Journey object
     private static Journey MapRow(NpgsqlDataReader r)
     {

@@ -15,4 +15,13 @@ public interface IJourneyRepository
 
     /// <summary>Returns all journeys in the store.</summary>
     Task<IReadOnlyList<Journey>> GetAllAsync();
+
+    /// <summary>Inserts one journey event and fills its Id.</summary>
+    Task SaveEventAsync(JourneyEvent journeyEvent);
+
+    /// <summary>Returns the events of one journey in time order (oldest first).</summary>
+    Task<IReadOnlyList<JourneyEvent>> GetEventsAsync(string journeyId);
+
+    /// <summary>Updates the status column of one journey.</summary>
+    Task UpdateStatusAsync(string journeyId, string status);
 }

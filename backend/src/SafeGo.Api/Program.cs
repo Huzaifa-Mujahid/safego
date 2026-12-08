@@ -1,6 +1,7 @@
 using SafeGo.Api.Data;
 using SafeGo.Api.Persistence;
 using SafeGo.Api.Services;
+using SafeGo.Core.Events;
 using SafeGo.Core.Graph;
 using SafeGo.Core.Routing;
 using SafeGo.Core.Storage;
@@ -21,6 +22,12 @@ builder.Services.AddSingleton<IJourneyRepository, SupabaseJourneyRepository>();
 
 // Application service
 builder.Services.AddSingleton<JourneyService>();
+
+// Phase 2 — event queue, priority queue and the background worker
+builder.Services.AddSingleton<EventProcessor>();
+builder.Services.AddSingleton<EventService>();
+builder.Services.AddSingleton<EventProcessingWorker>();
+builder.Services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EventProcessingWorker>());
 
 // Dashboard charts read from wwwroot/charts (written by the Python analysis)
 builder.Services.AddSingleton<IChartCatalogService, ChartCatalogService>();
@@ -86,6 +93,11 @@ app.UseExceptionHandler(errApp =>
         {
             ctx.Response.StatusCode = 404;
             await ctx.Response.WriteAsJsonAsync(new { message = "No route found" });
+        }
+        else if (ex is JourneyNotFoundException)
+        {
+            ctx.Response.StatusCode = 404;
+            await ctx.Response.WriteAsJsonAsync(new { message = "Journey not found" });
         }
         else
         {

@@ -1,14 +1,40 @@
 using Microsoft.AspNetCore.Mvc;
+using SafeGo.Api.Dtos;
+using SafeGo.Api.Services;
+using SafeGo.Core.Models;
 
 namespace SafeGo.Api.Controllers;
 
-// Phase 2 stub — EventsController will handle POST /api/journeys/{id}/events.
-// Do NOT implement yet.
+/// <summary>
+/// POST /api/journeys/{id}/events — accepts one journey event.
+/// The controller validates the type, calls EventService and returns 202.
+/// </summary>
 [ApiController]
 [Route("api/journeys/{journeyId}/events")]
 public class EventsController : ControllerBase
 {
+    private readonly EventService _service;
+
+    public EventsController(EventService service)
+    {
+        _service = service;
+    }
+
+    /// <summary>202 { accepted, priority } for a valid event; 400 bad type; 404 unknown journey.</summary>
     [HttpPost]
-    public IActionResult Submit(string journeyId)
-        => StatusCode(501, new { message = "Events endpoint not implemented yet (Phase 2)." });
+    public async Task<IActionResult> Submit(string journeyId, [FromBody] SubmitEventRequest req)
+    {
+        if (!EventTypes.IsValid(req.EventType))
+            return BadRequest(new { message = $"Unknown event type '{req.EventType}'." });
+
+        // JourneyNotFoundException is turned into a 404 by the global error handler.
+        var journeyEvent = await _service.SubmitAsync(
+            journeyId, req.EventType, req.Place, req.Note);
+
+        return Accepted(new
+        {
+            accepted = true,
+            priority = (int)journeyEvent.Priority,
+        });
+    }
 }
