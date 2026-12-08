@@ -1,7 +1,7 @@
 import { request } from './http';
 import { mockDashboard } from '../mocks/dashboardMocks';
 
-const USE_MOCK = true;
+const USE_MOCK = false;
 const MOCK_DELAY_MS = 350;
 
 function wait(ms) {
