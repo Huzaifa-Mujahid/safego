@@ -8,7 +8,7 @@ import {
 } from '../mocks/journeyMocks';
 
 // Flip to true to run the journey flow without a backend.
-const USE_MOCK = true;
+const USE_MOCK = false;
 const MOCK_DELAY_MS = 300;
 
 function wait(ms) {
