@@ -337,7 +337,10 @@ EventProcessingWorker (BackgroundService, loops every ~200 ms)
   `timestampUtc,method,path,status,durationMs`.
 
 ### 6.7 Alerts (simulated)
-`AlertService.NotifyContacts(journey)` writes an `alerts` log line and saves an `SOS` row in `journey_events`. In Phase 7 it also broadcasts through SignalR so the dashboard can show it live. No real SMS or calls.
+The SignalR hub `AlertsHub` is mapped at `/hubs/alerts`. When the worker processes an `SOS` event,
+`AlertService.NotifySosAsync` (behind `IAlertService`) writes the `alerts` log line and broadcasts
+`"SosAlert"` with `{ journeyId, userId, place, timestamp }` to every connected client. The app does
+not call any hub methods. No real SMS or calls.
 
 ### 6.8 Configuration and secrets
 - Connection string key: `Supabase:ConnectionString` (use **Session pooler** string, SSL required).
@@ -345,6 +348,8 @@ EventProcessingWorker (BackgroundService, loops every ~200 ms)
 - API listens on `http://0.0.0.0:5000` in development so a phone on the LAN can reach it.
 - CORS: allow all origins **in Development only**.
 - Swagger enabled in Development.
+- `Latency:Enabled` (default `true`): `LatencyLoggingMiddleware` appends one line per request to
+  `backend/logs/latency.csv`. Tests set their own `Latency:LogPath` or disable it.
 
 ### 6.9 Startup behavior
 1. Build `RoadGraph` from `SampleGraph`.
@@ -558,15 +563,17 @@ Windows may ask to allow port 5000 in the firewall: allow it for private network
 
 ## 14. Development Phases
 
-| Phase | Deliverable | Done when | Share |
-|---|---|---|---|
-| **1** | Full skeleton + C# Graph, Dijkstra, JourneyStore, Supabase save, `places`, `health`, `POST/GET journeys` | `dotnet test` passes, Swagger creates a journey, row appears in Supabase | ~20% |
-| 2 | `EventProcessor` (queue + priority queue), events endpoint, worker, `journey_events` | SOS is processed before earlier normal events (test) | ~15% |
-| 3 | `EventHistory` linked list, timeline endpoint | timeline returns events in time order | ~10% |
-| 4 | Merge sort + binary search, history endpoint | sorted newest first, date and place filters work | ~10% |
-| 5 | Python: synthetic data, cleaning, EDA, all charts, charts endpoint | 8 PNGs generated and served | ~20% |
-| 6 | React Native screens from `/design`, wired to API, dashboard screen | full flow works on a phone | ~20% |
-| 7 | SignalR live alert, network report, polish, README | demo-ready | ~5% |
+All phases are implemented and pushed to `main`.
+
+| Phase | Deliverable | Done when | Share | Status |
+|---|---|---|---|---|
+| **1** | Full skeleton + C# Graph, Dijkstra, JourneyStore, Supabase save, `places`, `health`, `POST/GET journeys` | `dotnet test` passes, Swagger creates a journey, row appears in Supabase | ~20% | ✅ Done |
+| 2 | `EventProcessor` (queue + priority queue), events endpoint, worker, `journey_events` | SOS is processed before earlier normal events (test) | ~15% | ✅ Done |
+| 3 | `EventHistory` linked list, timeline endpoint | timeline returns events in time order | ~10% | ✅ Done |
+| 4 | Merge sort + binary search, history endpoint | sorted newest first, date and place filters work | ~10% | ✅ Done |
+| 5 | Python: synthetic data, cleaning, EDA, all charts, charts endpoint | 8 PNGs generated and served | ~20% | ✅ Done |
+| 6 | React Native screens from `/design`, wired to API, dashboard screen | full flow works on a phone | ~20% | ✅ Done |
+| 7 | SignalR live alert, latency log, `run_all` scripts, network report, polish, README | demo-ready | ~5% | ✅ Done |
 
 ---
 

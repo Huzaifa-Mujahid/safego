@@ -37,7 +37,8 @@ public class TimelineServiceTests
         var processor = new EventProcessor();
         var timelines = new JourneyTimelines();
         var worker = new EventProcessingWorker(
-            processor, repo, store, timelines, NullLogger<EventProcessingWorker>.Instance);
+            processor, repo, store, timelines, new FakeAlertService(),
+            NullLogger<EventProcessingWorker>.Instance);
         var timeline = new TimelineService(store, timelines, repo);
 
         return new Harness(timeline, repo, store, timelines, worker, processor);

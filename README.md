@@ -15,6 +15,22 @@ Python (pandas, matplotlib, seaborn)
 
 ---
 
+## Screenshots
+
+> **Placeholder:** add the demo screenshots here before submitting.
+>
+> | Screen | File |
+> |---|---|
+> | Login | `docs/screenshots/login.png` |
+> | Home | `docs/screenshots/home.png` |
+> | New journey | `docs/screenshots/new-journey.png` |
+> | Live journey + SOS | `docs/screenshots/live-journey.png` |
+> | Safety check | `docs/screenshots/safety-check.png` |
+> | Journey history | `docs/screenshots/history.png` |
+> | Dashboard | `docs/screenshots/dashboard.png` |
+
+---
+
 ## Repository layout
 
 | Folder | Contents |
@@ -43,12 +59,16 @@ Each person works **only in their own files**. If a shared file must change, ask
 
 ## Team workflow
 
-1. **Clone once.** After that, only `git pull`.
-2. Work on **your own branch** and only in **your own files**.
-3. Push to your own branch and open a **Pull Request** to `main`. Only Huzaifa merges.
-4. After every merge Huzaifa writes in the group: *"main updated, everyone pull"*.
-5. **Never commit secrets**: `.env`, the Supabase connection string, `node_modules`, generated
-   chart PNGs or analysis data.
+This course project is small, so the team commits **directly to `main`** (no branches, no PRs).
+
+1. **Clone once.** After that, only `git pull --rebase origin main`.
+2. Work only in **your own files** (see the table above). If a shared file must change, ask Huzaifa.
+3. Run the tests before every commit (`dotnet test`, `pytest`).
+4. `git add` your files, commit with a short message and `git push origin main`.
+5. Tell the group so the others can pull.
+
+**Never commit secrets**: `.env`, the Supabase connection string, `node_modules`, generated chart
+PNGs, analysis data or `backend/logs/`.
 
 ### One time setup (per person)
 
@@ -62,18 +82,11 @@ git config user.email "your-github-email"
 ### Every working session
 
 ```bash
-# 1. get the latest work from others
-git checkout main
-git pull origin main
-git checkout feature/your-branch
-git merge main
-
-# 2. after the code is written and tested
-git add .
+git pull --rebase origin main
+# ... write code and run the tests ...
+git add <your files>
 git commit -m "feat: what you built"
-git push origin feature/your-branch
-
-# 3. open a Pull Request on GitHub (base: main)
+git push origin main
 ```
 
 ---
@@ -82,6 +95,23 @@ git push origin feature/your-branch
 
 Prerequisites: .NET 8 SDK, Node.js LTS, Python 3.10+, Expo Go on the phone, and a Supabase project
 with `database/schema.sql` applied.
+
+### Quick start (Windows / macOS / Linux)
+
+```powershell
+# Windows: opens the backend and Expo in two new windows and prints the LAN IP
+.\run_all.ps1
+```
+
+```bash
+# macOS / Linux: starts both and prints the LAN IP
+./run_all.sh
+```
+
+The scripts print `EXPO_PUBLIC_API_URL=http://<laptop-ip>:5000`; put that line in `mobile/.env`.
+They do **not** start Python; run the analysis command separately when you need fresh charts.
+
+### Manual start
 
 ```bash
 # Terminal 1: backend (DSA + API) -> Swagger at http://localhost:5000/swagger
@@ -158,19 +188,48 @@ An empty `userId`, an unknown `sort` or a malformed `date` returns
 `400 { "message": "..." }`. The list is merge-sorted by `createdAt` (ascending, stable),
 the day filter uses two binary searches and the place filter is a linear scan.
 
+### Phase 7 demo (live SOS alert + latency log)
+
+1. Start the backend (`run_all` script or `dotnet run`).
+2. Connect a SignalR client to `http://localhost:5000/hubs/alerts` and listen for `SosAlert`.
+3. Send the `SOS` event from the Phase 2/3 demo. The worker saves it, sets the status to `SOS`,
+   writes the SOS log line and broadcasts to every connected client:
+
+   ```json
+   {
+     "journeyId": "J-101",
+     "userId": "U-1",
+     "place": "D",
+     "timestamp": "2026-11-02T10:30:00Z"
+   }
+   ```
+
+4. Every request also appends one line to `backend/logs/latency.csv`:
+
+   ```
+   timestampUtc,method,path,status,durationMs
+   2026-11-02T10:15:00.1234567Z,POST,/api/journeys,201,12.34
+   ```
+
+   `/swagger` and `/charts` are skipped on purpose. The file is git-ignored and is used by the
+   Computer Networks report (`docs/network_report.md`).
+
 ---
 
 ## Development phases
 
-| Phase | Deliverable | Done when |
+All phases are implemented and pushed to `main`.
+
+| Phase | Deliverable | Status |
 |---|---|---|
-| 0 | Repo prep: design notes, mobile skeleton, theme, `http.js`, mocks, analysis skeleton, backend gaps | `dotnet test` green, `npx expo start` runs |
-| 3 | Linked-list event timeline + timeline endpoint | timeline returns events in processing order |
-| 4 | Merge sort + binary search history endpoint | newest first, date and place filters work |
-| A–D | Python synthetic data, cleaning, EDA, 8 charts, dashboard API | 8 PNGs generated and served by `/api/dashboard/charts` |
-| A–C | Mobile journey flow, then real API on a phone | full journey works on a phone |
-| A–D | Mobile history + dashboard, Computer Networks report | screens on the real API, report placeholders filled |
-| 7 | SignalR live alert, latency log, `run_all` scripts, final polish | demo-ready |
+| 0 | Repo prep: design notes, mobile skeleton, theme, `http.js`, mocks, analysis skeleton, backend gaps | ✅ Done |
+| 1 | Graph + Dijkstra, journey endpoints, Supabase save | ✅ Done |
+| 2 | Queue + priority queue events, worker, `journey_events` | ✅ Done |
+| 3 | Linked-list event timeline + timeline endpoint | ✅ Done |
+| 4 | Merge sort + binary search history endpoint | ✅ Done |
+| 5 | Python synthetic data, cleaning, EDA, 8 charts, dashboard API | ✅ Done |
+| 6 | Mobile journey flow, history + dashboard on the real API | ✅ Done |
+| 7 | SignalR live alert, latency log, `run_all` scripts, final polish | ✅ Done |
 
 ---
 

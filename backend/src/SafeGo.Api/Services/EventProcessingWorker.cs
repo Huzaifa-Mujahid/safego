@@ -18,6 +18,7 @@ public class EventProcessingWorker : BackgroundService
     private readonly IJourneyRepository _repo;
     private readonly JourneyStore _store;
     private readonly JourneyTimelines _timelines;
+    private readonly IAlertService _alerts;
     private readonly ILogger<EventProcessingWorker> _logger;
 
     public EventProcessingWorker(
@@ -25,12 +26,14 @@ public class EventProcessingWorker : BackgroundService
         IJourneyRepository repo,
         JourneyStore store,
         JourneyTimelines timelines,
+        IAlertService alerts,
         ILogger<EventProcessingWorker> logger)
     {
         _processor = processor;
         _repo = repo;
         _store = store;
         _timelines = timelines;
+        _alerts = alerts;
         _logger = logger;
     }
 
@@ -85,6 +88,18 @@ public class EventProcessingWorker : BackgroundService
         _timelines.Append(journeyEvent.JourneyId, journeyEvent);
 
         await UpdateStatusAsync(journeyEvent);
+
+        // Phase 7: tell connected dashboards about the SOS.
+        if (journeyEvent.EventType == EventTypes.Sos)
+        {
+            var journey = _store.Get(journeyEvent.JourneyId);
+
+            await _alerts.NotifySosAsync(
+                journeyEvent.JourneyId,
+                journey?.UserId ?? string.Empty,
+                journeyEvent.Place,
+                journeyEvent.CreatedAt);
+        }
     }
 
     /// <summary>SOS sets status "SOS"; ARRIVED sets "COMPLETED". Other events change nothing.</summary>

@@ -1,4 +1,6 @@
 using SafeGo.Api.Data;
+using SafeGo.Api.Hubs;
+using SafeGo.Api.Middleware;
 using SafeGo.Api.Persistence;
 using SafeGo.Api.Services;
 using SafeGo.Core.Events;
@@ -29,6 +31,10 @@ builder.Services.AddSingleton<EventProcessor>();
 builder.Services.AddSingleton<EventService>();
 builder.Services.AddSingleton<EventProcessingWorker>();
 builder.Services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<EventProcessingWorker>());
+
+// Phase 7 — live SOS alerts over SignalR
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IAlertService, AlertService>();
 
 // Phase 3 — linked-list timelines and the timeline endpoint
 builder.Services.AddSingleton<JourneyTimelines>();
@@ -80,6 +86,9 @@ if (builder.Environment.IsDevelopment())
 // ---------------------------------------------------------------------------
 var app = builder.Build();
 
+// Phase 7 — one latency line per request (feeds the Computer Networks report).
+app.UseMiddleware<LatencyLoggingMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -127,6 +136,9 @@ app.UseStaticFiles();
 
 app.UseAuthorization();
 app.MapControllers();
+
+// Phase 7 — live alert hub (clients listen for "SosAlert")
+app.MapHub<AlertsHub>("/hubs/alerts");
 
 // ---------------------------------------------------------------------------
 // Startup: load existing journeys into memory
