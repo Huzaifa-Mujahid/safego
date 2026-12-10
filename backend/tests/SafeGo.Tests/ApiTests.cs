@@ -19,6 +19,9 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
         // override the real Supabase repo with the in-memory fake
         _factory = factory.WithWebHostBuilder(builder =>
         {
+            // This test does not test latency logging, so keep the repo log clean.
+            builder.UseSetting("Latency:Enabled", "false");
+
             builder.ConfigureServices(services =>
             {
                 // remove the registered SupabaseJourneyRepository

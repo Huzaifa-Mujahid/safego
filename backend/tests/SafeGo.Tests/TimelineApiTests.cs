@@ -21,6 +21,8 @@ public class TimelineApiTests : IClassFixture<WebApplicationFactory<Program>>
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("Latency:Enabled", "false");
+
             builder.ConfigureServices(services =>
             {
                 var repo = services.SingleOrDefault(d => d.ServiceType == typeof(IJourneyRepository));

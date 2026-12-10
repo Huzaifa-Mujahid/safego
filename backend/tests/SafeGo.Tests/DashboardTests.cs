@@ -112,6 +112,7 @@ public class DashboardTests
                 {
                     // Point the service at the temporary folder instead of wwwroot/charts.
                     builder.UseSetting("Charts:Folder", folder);
+                    builder.UseSetting("Latency:Enabled", "false");
 
                     builder.ConfigureServices(services =>
                     {

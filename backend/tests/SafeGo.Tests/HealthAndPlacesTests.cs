@@ -18,6 +18,8 @@ public class HealthAndPlacesTests : IClassFixture<WebApplicationFactory<Program>
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("Latency:Enabled", "false");
+
             builder.ConfigureServices(services =>
             {
                 var descriptor = services.SingleOrDefault(

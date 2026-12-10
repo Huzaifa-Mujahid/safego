@@ -18,6 +18,8 @@ public class EventsApiTests : IClassFixture<WebApplicationFactory<Program>>
     {
         var configured = factory.WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("Latency:Enabled", "false");
+
             builder.ConfigureServices(services =>
             {
                 var descriptor = services.SingleOrDefault(
