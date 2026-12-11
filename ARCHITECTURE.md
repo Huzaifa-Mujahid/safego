@@ -285,7 +285,8 @@ EventProcessingWorker (BackgroundService, loops every ~200 ms)
 |---|---|---|---|---|---|
 | GET | `/api/health` | 1 | none | `200 {status:"ok"}` | none |
 | GET | `/api/places` | 1 | none | `200 ["Home","A","B","C","D","Uni"]` | none |
-| GET | `/api/geo/search?q=&limit=&country=` | 8 | query | `200 [{name,label,lat,lng}]` (empty `q` = curated list) | none |
+| GET | `/api/geo/search?q=&limit=&country=&local=` | 8 | query | `200 [{name,label,lat,lng}]` (empty `q` = featured list, `local=true` = built-in index only) | none |
+| GET | `/api/geo/reverse?lat=&lng=` | 8 | query | `200 {name,label,lat,lng}` (readable name for a GPS point) | `400` bad range |
 | POST | `/api/routes` | 8 | `{fromLat,fromLng,toLat,toLng}` | `200 {geometry[],distanceMeters,etaMinutes,nodes,edges,algorithmMs,source}` | `400` same point / bad range |
 | POST | `/api/journeys` | 1 | `{userId,start,destination}` or `+ startLat,startLng,destLat,destLng` | `201 {id,route[],etaMinutes,status,geometry[],distanceMeters}` | `400` empty fields, `404 {message:"No route found"}` |
 | GET | `/api/journeys/{id}` | 1 | none | `200 journey` | `404` |

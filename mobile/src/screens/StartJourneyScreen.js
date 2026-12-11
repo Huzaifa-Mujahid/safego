@@ -15,12 +15,16 @@ import { useUser } from '../context/UserContext';
 import { ROUTES } from '../navigation/routes';
 import { getCurrentPosition } from '../services/geo';
 import { startJourney } from '../services/journeyApi';
-import { searchPlaces } from '../services/placeApi';
+import { reverseGeocode, searchPlaces } from '../services/placeApi';
 import { colors } from '../theme/colors';
 import { radius, sizes, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
-const SEARCH_DEBOUNCE_MS = 450;
+// Typeahead is two-phase, like Google Maps:
+//   150 ms -> built-in index (instant, no network)
+//   650 ms -> OpenStreetMap results merged in
+const LOCAL_DEBOUNCE_MS = 150;
+const REMOTE_DEBOUNCE_MS = 650;
 
 function PlaceField({ label, value, placeholder, onPress }) {
   return (
@@ -42,72 +46,119 @@ function PlaceField({ label, value, placeholder, onPress }) {
 }
 
 /**
- * Search sheet for real places (OpenStreetMap Nominatim through our API).
+ * Search sheet for real places (built-in index + OpenStreetMap through our API).
  * Every suggestion carries lat/lng, which is what the router needs.
+ * The built-in index answers on every keystroke, so the list is never blank
+ * while the public geocoder is still answering.
  */
 function PlacePicker({ visible, title, onClose, onSelect }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
 
-  const requestId = useRef(0);
-  const debounceRef = useRef(null);
+  const localId = useRef(0);
+  const remoteId = useRef(0);
+  const timers = useRef([]);
+  const latestQuery = useRef('');
 
-  const load = useCallback(async (text) => {
-    const id = ++requestId.current;
-    setLoading(true);
-    setError('');
+  const clearTimers = () => {
+    timers.current.forEach((timer) => clearTimeout(timer));
+    timers.current = [];
+  };
 
+  // Phase 1: the server's built-in landmark index. No network call.
+  const loadLocal = useCallback(async (text) => {
+    const id = ++localId.current;
     try {
-      const data = await searchPlaces(text);
-      if (id !== requestId.current) return;
-      setResults(Array.isArray(data) ? data : []);
-    } catch (err) {
-      if (id !== requestId.current) return;
-      setError(err?.message || 'Could not search places.');
-    } finally {
-      if (id === requestId.current) setLoading(false);
+      const data = await searchPlaces(text, 12, { local: true });
+      if (id !== localId.current) return;
+      const list = Array.isArray(data) ? data : [];
+      if (list.length > 0) setResults(list);
+    } catch {
+      // The full search reports real errors; a typeahead miss is silent.
     }
   }, []);
 
-  useEffect(() => {
-    if (!visible) return;
-    setQuery('');
-    load('');
-  }, [visible, load]);
+  // Phase 2: OpenStreetMap matches, merged on the server.
+  const loadRemote = useCallback(async (text) => {
+    const id = ++remoteId.current;
+    setSearching(true);
+    setError('');
 
-  useEffect(
-    () => () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+    try {
+      const data = await searchPlaces(text, 8);
+      if (id !== remoteId.current) return;
+      setResults(Array.isArray(data) ? data : []);
+    } catch (err) {
+      if (id !== remoteId.current) return;
+      setError(err?.message || 'Could not search places.');
+    } finally {
+      if (id === remoteId.current) setSearching(false);
+    }
+  }, []);
+
+  const schedule = useCallback(
+    (text) => {
+      clearTimers();
+      timers.current.push(setTimeout(() => loadLocal(text), LOCAL_DEBOUNCE_MS));
+      timers.current.push(setTimeout(() => loadRemote(text), REMOTE_DEBOUNCE_MS));
     },
-    []
+    [loadLocal, loadRemote]
   );
 
+  useEffect(() => {
+    if (!visible) return;
+    clearTimers();
+    latestQuery.current = '';
+    setQuery('');
+    setResults([]);
+    setError('');
+    loadRemote('');
+  }, [visible, loadRemote]);
+
+  useEffect(() => () => clearTimers(), []);
+
   const handleChange = (text) => {
+    latestQuery.current = text;
     setQuery(text);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => load(text), SEARCH_DEBOUNCE_MS);
+    schedule(text);
   };
 
   const handleUseLocation = async () => {
     setLocating(true);
     setError('');
+
     try {
       const point = await getCurrentPosition();
-      onSelect({
+
+      // Keep the exact GPS point, but borrow a readable name for it.
+      let place = {
         name: 'My location',
         label: `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`,
         lat: point.lat,
         lng: point.lng,
-      });
+      };
+
+      try {
+        const named = await reverseGeocode(point.lat, point.lng);
+        if (named && named.name) {
+          place = { ...place, name: named.name, label: named.label || place.label };
+        }
+      } catch {
+        // Coordinates are still usable, so a name is a bonus, not a requirement.
+      }
+
+      onSelect(place);
     } catch (err) {
       setError(err?.message || 'Could not read your location.');
     } finally {
       setLocating(false);
     }
   };
+
+  const showEmpty = !searching && results.length === 0 && !error;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -118,11 +169,12 @@ function PlacePicker({ visible, title, onClose, onSelect }) {
           <TextInput
             value={query}
             onChangeText={handleChange}
-            placeholder="Search a place, e.g. G-11 Markaz"
+            placeholder="Search any place, e.g. Liberty Market Lahore"
             placeholderTextColor={colors.textMuted}
             style={styles.input}
             autoCorrect={false}
             autoCapitalize="none"
+            autoFocus
           />
 
           <Pressable
@@ -136,15 +188,33 @@ function PlacePicker({ visible, title, onClose, onSelect }) {
             </Text>
           </Pressable>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? (
+            <View style={styles.errorRow}>
+              <Text style={[styles.error, styles.errorFlex]}>{error}</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => loadRemote(latestQuery.current)}
+                hitSlop={8}
+              >
+                <Text style={styles.retry}>Retry</Text>
+              </Pressable>
+            </View>
+          ) : null}
 
           <ScrollView keyboardShouldPersistTaps="handled">
-            {loading && results.length === 0 ? (
-              <ActivityIndicator color={colors.primary} style={styles.spinner} />
+            {searching ? (
+              <View style={styles.searchingRow}>
+                <ActivityIndicator color={colors.primary} size="small" />
+                <Text style={styles.searchingText}>
+                  {results.length === 0 ? 'Searching OpenStreetMap...' : 'Updating results...'}
+                </Text>
+              </View>
             ) : null}
 
-            {!loading && results.length === 0 && !error ? (
-              <Text style={styles.hint}>No places found. Try a different name.</Text>
+            {showEmpty ? (
+              <Text style={styles.hint}>
+                No places found for "{query.trim()}". Try a landmark, area or city name.
+              </Text>
             ) : null}
 
             {results.map((place, index) => (
@@ -162,6 +232,8 @@ function PlacePicker({ visible, title, onClose, onSelect }) {
                 </Text>
               </Pressable>
             ))}
+
+            <Text style={styles.attribution}>Search data © OpenStreetMap contributors</Text>
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -379,8 +451,39 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.medium,
     fontFamily: typography.family,
   },
-  spinner: {
-    marginVertical: spacing.lg,
+  searchingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+  },
+  searchingText: {
+    color: colors.textMuted,
+    fontSize: typography.sizes.sm,
+    fontFamily: typography.family,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  errorFlex: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  retry: {
+    color: colors.primary,
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.semibold,
+    fontFamily: typography.family,
+  },
+  attribution: {
+    color: colors.textMuted,
+    fontSize: typography.sizes.xs,
+    textAlign: 'center',
+    paddingVertical: spacing.md,
+    fontFamily: typography.family,
   },
   option: {
     paddingVertical: spacing.md,

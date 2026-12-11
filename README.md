@@ -142,11 +142,20 @@ python run_analysis.py
 
 ### Real map data (OpenStreetMap, no API key)
 
-Place search uses Nominatim and road geometry uses OSRM, both from OpenStreetMap. They are
-called by the backend (`PlaceSearchService`, `RoadRouteService`), so the app still talks to one
-API. The route itself is chosen by our `RouteFinder` (Dijkstra) over the sampled road graph —
-no Google Directions call. If OSRM is unreachable the API falls back to a straight line, so a
-demo never breaks completely.
+Place search and road geometry come from OpenStreetMap, all called by the backend, so the app
+still talks to one API:
+
+| Concern | Service | Fallback |
+|---|---|---|
+| Typeahead | built-in index, 33 verified landmarks in 7 cities (`LocalPlaces`) | — |
+| Search | Nominatim (1 request/second, 10 min cache) | Photon, then the built-in index |
+| GPS point -> name | Nominatim reverse geocoding | nearest built-in landmark |
+| Road geometry | OSRM | straight line between the two points |
+
+Nominatim and Photon run at the same time; the first useful answer wins, so one slow public
+server cannot empty the picker. The route itself is chosen by our `RouteFinder` (Dijkstra) over
+the sampled road graph — no Google Directions call. If OSRM is unreachable the API falls back to
+a straight line, so a demo never breaks completely.
 
 ### Tests
 
