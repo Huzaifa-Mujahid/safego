@@ -33,7 +33,12 @@ public class JourneysController : ControllerBase
     {
         // model validation (data annotations) already handled by [ApiController]
         // NoRouteFoundException is caught by the global error handler in Program.cs
-        var journey = await _service.StartJourneyAsync(req.UserId, req.Start, req.Destination);
+        var journey = await _service.StartJourneyAsync(
+            req.UserId,
+            req.Start,
+            req.Destination,
+            ToPoint(req.StartLat, req.StartLng),
+            ToPoint(req.DestLat, req.DestLng));
         return StatusCode(201, MapResponse(journey));
     }
 
@@ -83,5 +88,17 @@ public class JourneysController : ControllerBase
         EtaMinutes  = j.EtaMinutes,
         Status      = j.Status,
         CreatedAt   = j.CreatedAt,
+        Geometry    = j.Geometry.Select(ToDto).ToList(),
+        DistanceMeters = j.DistanceMeters,
+        StartPoint  = j.StartPoint is null ? null : ToDto(j.StartPoint.Value),
+        DestinationPoint = j.DestinationPoint is null ? null : ToDto(j.DestinationPoint.Value),
     };
+
+    private static RoutePointDto ToDto(GeoPoint p) => new() { Lat = p.Lat, Lng = p.Lng };
+
+    // coordinates are optional: both must be present to count as real-world routing
+    private static GeoPoint? ToPoint(double? lat, double? lng)
+        => lat is not null && lng is not null
+            ? new GeoPoint(lat.Value, lng.Value)
+            : null;
 }

@@ -26,8 +26,14 @@ public class SupabaseJourneyRepository : IJourneyRepository
     public async Task SaveAsync(Journey journey)
     {
         const string sql = """
-            INSERT INTO journeys (id, user_id, start_place, destination, route, eta_minutes, status, is_synthetic, created_at)
-            VALUES (@id, @userId, @start, @destination, @route::jsonb, @eta, @status, @isSynthetic, @createdAt)
+            INSERT INTO journeys (
+                id, user_id, start_place, destination, route, eta_minutes, status,
+                is_synthetic, created_at, distance_meters,
+                start_lat, start_lng, dest_lat, dest_lng, route_geometry)
+            VALUES (
+                @id, @userId, @start, @destination, @route::jsonb, @eta, @status,
+                @isSynthetic, @createdAt, @distance,
+                @startLat, @startLng, @destLat, @destLng, @geometry::jsonb)
             ON CONFLICT (id) DO NOTHING
             """;
 
@@ -41,6 +47,12 @@ public class SupabaseJourneyRepository : IJourneyRepository
         cmd.Parameters.AddWithValue("status", journey.Status);
         cmd.Parameters.AddWithValue("isSynthetic", journey.IsSynthetic);
         cmd.Parameters.AddWithValue("createdAt", journey.CreatedAt);
+        cmd.Parameters.AddWithValue("distance", journey.DistanceMeters);
+        cmd.Parameters.AddWithValue("startLat", (object?)journey.StartPoint?.Lat ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("startLng", (object?)journey.StartPoint?.Lng ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("destLat", (object?)journey.DestinationPoint?.Lat ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("destLng", (object?)journey.DestinationPoint?.Lng ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("geometry", SerializeGeometry(journey.Geometry));
 
         await cmd.ExecuteNonQueryAsync();
     }
@@ -49,7 +61,9 @@ public class SupabaseJourneyRepository : IJourneyRepository
     public async Task<Journey?> GetAsync(string id)
     {
         const string sql = """
-            SELECT id, user_id, start_place, destination, route, eta_minutes, status, is_synthetic, created_at
+            SELECT id, user_id, start_place, destination, route, eta_minutes, status,
+                   is_synthetic, created_at, distance_meters,
+                   start_lat, start_lng, dest_lat, dest_lng, route_geometry
             FROM journeys
             WHERE id = @id
             """;
@@ -68,7 +82,9 @@ public class SupabaseJourneyRepository : IJourneyRepository
     public async Task<IReadOnlyList<Journey>> GetAllAsync()
     {
         const string sql = """
-            SELECT id, user_id, start_place, destination, route, eta_minutes, status, is_synthetic, created_at
+            SELECT id, user_id, start_place, destination, route, eta_minutes, status,
+                   is_synthetic, created_at, distance_meters,
+                   start_lat, start_lng, dest_lat, dest_lng, route_geometry
             FROM journeys
             """;
 
@@ -86,8 +102,8 @@ public class SupabaseJourneyRepository : IJourneyRepository
     public async Task SaveEventAsync(JourneyEvent journeyEvent)
     {
         const string sql = """
-            INSERT INTO journey_events (journey_id, event_type, priority, place, note, is_synthetic, created_at)
-            VALUES (@journeyId, @eventType, @priority, @place, @note, @isSynthetic, @createdAt)
+            INSERT INTO journey_events (journey_id, event_type, priority, place, note, latitude, longitude, is_synthetic, created_at)
+            VALUES (@journeyId, @eventType, @priority, @place, @note, @latitude, @longitude, @isSynthetic, @createdAt)
             RETURNING id
             """;
 
@@ -97,6 +113,8 @@ public class SupabaseJourneyRepository : IJourneyRepository
         cmd.Parameters.AddWithValue("priority", (short)journeyEvent.Priority);
         cmd.Parameters.AddWithValue("place", (object?)journeyEvent.Place ?? DBNull.Value);
         cmd.Parameters.AddWithValue("note", (object?)journeyEvent.Note ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("latitude", (object?)journeyEvent.Latitude ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("longitude", (object?)journeyEvent.Longitude ?? DBNull.Value);
         cmd.Parameters.AddWithValue("isSynthetic", journeyEvent.IsSynthetic);
         cmd.Parameters.AddWithValue("createdAt", journeyEvent.CreatedAt);
 
@@ -108,7 +126,7 @@ public class SupabaseJourneyRepository : IJourneyRepository
     public async Task<IReadOnlyList<JourneyEvent>> GetEventsAsync(string journeyId)
     {
         const string sql = """
-            SELECT id, journey_id, event_type, priority, place, note, is_synthetic, created_at
+            SELECT id, journey_id, event_type, priority, place, note, is_synthetic, created_at, latitude, longitude
             FROM journey_events
             WHERE journey_id = @journeyId
             ORDER BY created_at, id
@@ -149,6 +167,8 @@ public class SupabaseJourneyRepository : IJourneyRepository
         Note        = r.IsDBNull(5) ? null : r.GetString(5),
         IsSynthetic = r.GetBoolean(6),
         CreatedAt   = r.GetDateTime(7),
+        Latitude    = r.IsDBNull(8) ? null : r.GetDouble(8),
+        Longitude   = r.IsDBNull(9) ? null : r.GetDouble(9),
     };
 
     // maps a data-reader row to a Journey object
@@ -168,6 +188,40 @@ public class SupabaseJourneyRepository : IJourneyRepository
             Status      = r.GetString(6),
             IsSynthetic = r.GetBoolean(7),
             CreatedAt   = r.GetDateTime(8),
+            DistanceMeters = r.IsDBNull(9) ? 0 : r.GetInt32(9),
+            StartPoint  = ReadPoint(r, 10, 11),
+            DestinationPoint = ReadPoint(r, 12, 13),
+            Geometry    = ParseGeometry(r.IsDBNull(14) ? null : r.GetString(14)),
         };
+    }
+
+    /// <summary>Serialises the polyline as [[lat,lng], ...] for the jsonb column.</summary>
+    private static string SerializeGeometry(List<GeoPoint> geometry)
+    {
+        var pairs = geometry.Select(p => new[] { p.Lat, p.Lng }).ToList();
+        return JsonSerializer.Serialize(pairs);
+    }
+
+    private static List<GeoPoint> ParseGeometry(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return new List<GeoPoint>();
+
+        var pairs = JsonSerializer.Deserialize<List<double[]>>(json);
+        if (pairs is null)
+            return new List<GeoPoint>();
+
+        return pairs
+            .Where(p => p.Length >= 2)
+            .Select(p => new GeoPoint(p[0], p[1]))
+            .ToList();
+    }
+
+    private static GeoPoint? ReadPoint(NpgsqlDataReader r, int latIndex, int lngIndex)
+    {
+        if (r.IsDBNull(latIndex) || r.IsDBNull(lngIndex))
+            return null;
+
+        return new GeoPoint(r.GetDouble(latIndex), r.GetDouble(lngIndex));
     }
 }

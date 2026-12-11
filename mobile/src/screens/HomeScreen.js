@@ -47,7 +47,7 @@ export default function HomeScreen({ navigation }) {
       <Card style={styles.hero}>
         <Text style={styles.heroText}>Share your route with trusted contacts.</Text>
         <Button
-          title="Start a journey  \u2192"
+          title={'Start a journey  \u2192'}
           onPress={() => navigation.navigate(ROUTES.StartJourney)}
         />
       </Card>

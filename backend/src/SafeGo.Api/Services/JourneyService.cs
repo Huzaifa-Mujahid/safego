@@ -1,15 +1,18 @@
 using SafeGo.Api.Data;
+using SafeGo.Api.Geo;
 using SafeGo.Api.Persistence;
 using SafeGo.Core.Graph;
 using SafeGo.Core.Models;
 using SafeGo.Core.Routing;
 using SafeGo.Core.Storage;
+using RoutePlan = SafeGo.Api.Geo.RoutePlan;
 
 namespace SafeGo.Api.Services;
 
 /// <summary>
 /// Orchestrates journey creation and lookup.
-/// Uses RoadGraph/RouteFinder for routing and JourneyStore for fast in-memory access.
+/// Uses RoadGraph/RouteFinder for the sample graph, RoadRouteService for real
+/// map routes, and JourneyStore for fast in-memory access.
 /// All database I/O is delegated to IJourneyRepository.
 /// </summary>
 public class JourneyService
@@ -19,6 +22,9 @@ public class JourneyService
     private readonly JourneyStore _store;
     private readonly IJourneyRepository _repo;
 
+    // Optional (tests build the service without it): real map routing.
+    private readonly RoadRouteService? _roadRoutes;
+
     // thread-safe counter. Interlocked.Increment returns the new value,
     // so starting at 100 gives J-101 on the first call.
     private int _counter = 100;
@@ -27,12 +33,14 @@ public class JourneyService
         RoadGraph graph,
         RouteFinder finder,
         JourneyStore store,
-        IJourneyRepository repo)
+        IJourneyRepository repo,
+        RoadRouteService? roadRoutes = null)
     {
         _graph  = graph;
         _finder = finder;
         _store  = store;
         _repo   = repo;
+        _roadRoutes = roadRoutes;
     }
 
     /// <summary>
@@ -65,25 +73,42 @@ public class JourneyService
 
     /// <summary>
     /// Creates a new journey from <paramref name="start"/> to <paramref name="destination"/>.
+    /// When both coordinates are supplied the route is planned on real
+    /// OpenStreetMap road data; otherwise the built-in sample graph is used.
     /// </summary>
     /// <exception cref="NoRouteFoundException">
     /// Thrown when start/destination is unknown or no path exists.
     /// </exception>
-    public async Task<Journey> StartJourneyAsync(string userId, string start, string destination)
+    public async Task<Journey> StartJourneyAsync(
+        string userId,
+        string start,
+        string destination,
+        GeoPoint? startPoint = null,
+        GeoPoint? destinationPoint = null)
     {
-        RouteResult? result;
-        try
-        {
-            // FindShortestPath throws ArgumentException when start is not in the graph
-            result = _finder.FindShortestPath(start, destination);
-        }
-        catch (ArgumentException)
-        {
-            throw new NoRouteFoundException(start, destination);
-        }
+        RouteResult? result = null;
+        RoutePlan? realPlan = null;
 
-        if (result is null)
-            throw new NoRouteFoundException(start, destination);
+        if (startPoint is not null && destinationPoint is not null && _roadRoutes is not null)
+        {
+            realPlan = await _roadRoutes.PlanAsync(
+                startPoint.Value, destinationPoint.Value, CancellationToken.None);
+        }
+        else
+        {
+            try
+            {
+                // FindShortestPath throws ArgumentException when start is not in the graph
+                result = _finder.FindShortestPath(start, destination);
+            }
+            catch (ArgumentException)
+            {
+                throw new NoRouteFoundException(start, destination);
+            }
+
+            if (result is null)
+                throw new NoRouteFoundException(start, destination);
+        }
 
         // generate a unique ID atomically; Interlocked.Increment returns the new value
         int number = Interlocked.Increment(ref _counter);
@@ -95,8 +120,14 @@ public class JourneyService
             UserId      = userId,
             Start       = start,
             Destination = destination,
-            Route       = result.Path,
-            EtaMinutes  = result.TotalMinutes,
+            Route       = realPlan is not null
+                ? new List<string> { start, destination }
+                : result!.Path,
+            EtaMinutes  = realPlan?.EtaMinutes ?? result!.TotalMinutes,
+            StartPoint  = startPoint,
+            DestinationPoint = destinationPoint,
+            Geometry    = realPlan?.Geometry.ToList() ?? new List<GeoPoint>(),
+            DistanceMeters = realPlan?.DistanceMeters ?? 0,
             Status      = "ACTIVE",
             CreatedAt   = DateTime.UtcNow,
         };

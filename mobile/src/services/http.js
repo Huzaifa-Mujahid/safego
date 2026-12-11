@@ -12,10 +12,12 @@ const NETWORK_ERROR_MESSAGE = 'Server not reachable. Check Wi-Fi and the API add
 /**
  * Sends an HTTP request and returns the parsed JSON body (null for 204).
  * Throws an Error with .status when the server returns a non-2xx response.
+ * options.timeoutMs overrides the default timeout (real-map routes need longer).
  */
-export async function request(method, path, body) {
+export async function request(method, path, body, options = {}) {
+  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(`${API_URL}${path}`, {

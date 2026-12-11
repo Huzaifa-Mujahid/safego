@@ -174,9 +174,9 @@ safego/
 |---|---|---|
 | `LoginScreen` | Enter name/user ID (simple, stored in `UserContext`) | none |
 | `HomeScreen` | Entry point: Start journey, History, Dashboard | `GET /api/places` |
-| `StartJourneyScreen` | Pick start and destination from the places list | `GET /api/places`, `POST /api/journeys` |
-| `RouteResultScreen` | Show route path (SVG) and ETA, confirm start | (data from previous call) |
-| `ActiveJourneyScreen` | Live journey: current status, **I'm Safe**, **SOS** button, event timeline | `POST /api/journeys/{id}/events`, `GET /api/journeys/{id}`, `GET /api/journeys/{id}/timeline` |
+| `StartJourneyScreen` | Search real places (OpenStreetMap) and pick start + destination | `GET /api/geo/search`, `POST /api/journeys` |
+| `RouteResultScreen` | Show the real road route on an OpenStreetMap view, ETA and distance, confirm start | (data from previous call) |
+| `ActiveJourneyScreen` | Live journey: map with the live GPS dot, **I'm Safe**, **SOS**, event timeline | `POST /api/journeys/{id}/events`, `GET /api/journeys/{id}`, `GET /api/journeys/{id}/timeline` |
 | `SafetyCheckModal` | "Are you okay?" prompt (Yes / No / SOS) | `POST /api/journeys/{id}/events` |
 | `HistoryScreen` | Past journeys, sort, search by date and place | `GET /api/journeys?userId=...` |
 | `JourneyDetailScreen` | One past journey with its timeline | `GET /api/journeys/{id}/timeline` |
@@ -197,7 +197,12 @@ safego/
 - Screens show friendly messages (e.g. "No route found", "Server not reachable, check Wi-Fi").
 
 ### 5.6 Route drawing
-Because the graph is abstract, the route is drawn with `react-native-svg`: nodes as circles in a row or simple layout, the chosen path highlighted, minutes shown on each edge.
+When a journey is planned on real coordinates, the route is drawn on an **OpenStreetMap**
+view (Leaflet inside an iframe on web, a WebView on iOS/Android, `RealMap.*.js`).
+Tiles and geometry come from OpenStreetMap; the **path itself is still chosen by
+`RouteFinder` (Dijkstra)** over a graph built from the sampled road geometry.
+Journeys that use the built-in sample graph keep the original `react-native-svg`
+node diagram (`RouteMap.js`), which is also the fallback if the map cannot load.
 
 ### 5.7 Networking in development
 - A phone cannot use `localhost`. Use the laptop's **LAN IP** in `.env` (`EXPO_PUBLIC_API_URL=http://192.168.1.5:5000`). Phone and laptop must be on the **same Wi-Fi**.
@@ -280,9 +285,11 @@ EventProcessingWorker (BackgroundService, loops every ~200 ms)
 |---|---|---|---|---|---|
 | GET | `/api/health` | 1 | none | `200 {status:"ok"}` | none |
 | GET | `/api/places` | 1 | none | `200 ["Home","A","B","C","D","Uni"]` | none |
-| POST | `/api/journeys` | 1 | `{userId,start,destination}` | `201 {id,route[],etaMinutes,status}` | `400` empty fields, `404 {message:"No route found"}` |
+| GET | `/api/geo/search?q=&limit=&country=` | 8 | query | `200 [{name,label,lat,lng}]` (empty `q` = curated list) | none |
+| POST | `/api/routes` | 8 | `{fromLat,fromLng,toLat,toLng}` | `200 {geometry[],distanceMeters,etaMinutes,nodes,edges,algorithmMs,source}` | `400` same point / bad range |
+| POST | `/api/journeys` | 1 | `{userId,start,destination}` or `+ startLat,startLng,destLat,destLng` | `201 {id,route[],etaMinutes,status,geometry[],distanceMeters}` | `400` empty fields, `404 {message:"No route found"}` |
 | GET | `/api/journeys/{id}` | 1 | none | `200 journey` | `404` |
-| POST | `/api/journeys/{id}/events` | 2 | `{eventType, place?, note?}` | `202 {accepted:true}` | `400` bad type, `404` journey |
+| POST | `/api/journeys/{id}/events` | 2 | `{eventType, place?, note?, latitude?, longitude?}` | `202 {accepted:true}` | `400` bad type, `404` journey |
 | GET | `/api/journeys/{id}/timeline` | 3 | none | `200 [events in time order]` | `404` |
 | GET | `/api/journeys?userId=&sort=&date=&place=` | 4 | query | `200 [journeys]` (newest first) | `400` |
 | GET | `/api/dashboard/charts` | 5 | none | `200 {generatedAt, charts:[{name,title,url}]}` | none |
@@ -299,9 +306,15 @@ EventProcessingWorker (BackgroundService, loops every ~200 ms)
   "route": ["Home", "B", "D", "Uni"],
   "etaMinutes": 11,
   "status": "ACTIVE",
-  "createdAt": "2026-11-02T10:15:00Z"
+  "createdAt": "2026-11-02T10:15:00Z",
+  "geometry": [{"lat": 33.66877, "lng": 72.99891}],
+  "distanceMeters": 4845,
+  "startPoint": {"lat": 33.66877, "lng": 72.99891},
+  "destinationPoint": {"lat": 33.69590, "lng": 73.01247}
 }
 ```
+
+`geometry` is the real road polyline chosen by Dijkstra (empty for sample-graph journeys).
 
 **Error JSON (all errors):** `{ "message": "No route found" }`
 

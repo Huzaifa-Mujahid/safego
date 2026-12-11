@@ -1,16 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Button } from '../components/ui/Button';
-import { EmptyView } from '../components/ui/EmptyView';
-import { ErrorView } from '../components/ui/ErrorView';
-import { LoadingView } from '../components/ui/LoadingView';
 import { ScreenContainer } from '../components/ui/ScreenContainer';
 import { useUser } from '../context/UserContext';
 import { ROUTES } from '../navigation/routes';
-import { getPlaces, startJourney } from '../services/journeyApi';
+import { getCurrentPosition } from '../services/geo';
+import { startJourney } from '../services/journeyApi';
+import { searchPlaces } from '../services/placeApi';
 import { colors } from '../theme/colors';
 import { radius, sizes, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
+
+const SEARCH_DEBOUNCE_MS = 450;
 
 function PlaceField({ label, value, placeholder, onPress }) {
   return (
@@ -31,35 +41,143 @@ function PlaceField({ label, value, placeholder, onPress }) {
   );
 }
 
-export default function StartJourneyScreen({ navigation }) {
-  const { userId } = useUser();
-  const [places, setPlaces] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [pickerFor, setPickerFor] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
+/**
+ * Search sheet for real places (OpenStreetMap Nominatim through our API).
+ * Every suggestion carries lat/lng, which is what the router needs.
+ */
+function PlacePicker({ visible, title, onClose, onSelect }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
 
-  const loadPlaces = useCallback(async () => {
+  const requestId = useRef(0);
+  const debounceRef = useRef(null);
+
+  const load = useCallback(async (text) => {
+    const id = ++requestId.current;
     setLoading(true);
-    setLoadError('');
+    setError('');
+
     try {
-      const data = await getPlaces();
-      setPlaces(Array.isArray(data) ? data : []);
+      const data = await searchPlaces(text);
+      if (id !== requestId.current) return;
+      setResults(Array.isArray(data) ? data : []);
     } catch (err) {
-      setLoadError(err?.message || 'Could not load places.');
+      if (id !== requestId.current) return;
+      setError(err?.message || 'Could not search places.');
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadPlaces();
-  }, [loadPlaces]);
+    if (!visible) return;
+    setQuery('');
+    load('');
+  }, [visible, load]);
 
-  const canFind = Boolean(from) && Boolean(to) && from !== to && !submitting;
+  useEffect(
+    () => () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    },
+    []
+  );
+
+  const handleChange = (text) => {
+    setQuery(text);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => load(text), SEARCH_DEBOUNCE_MS);
+  };
+
+  const handleUseLocation = async () => {
+    setLocating(true);
+    setError('');
+    try {
+      const point = await getCurrentPosition();
+      onSelect({
+        name: 'My location',
+        label: `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`,
+        lat: point.lat,
+        lng: point.lng,
+      });
+    } catch (err) {
+      setError(err?.message || 'Could not read your location.');
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={styles.sheet} onPress={() => {}}>
+          <Text style={styles.sheetTitle}>{title}</Text>
+
+          <TextInput
+            value={query}
+            onChangeText={handleChange}
+            placeholder="Search a place, e.g. G-11 Markaz"
+            placeholderTextColor={colors.textMuted}
+            style={styles.input}
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleUseLocation}
+            disabled={locating}
+            style={({ pressed }) => [styles.locationRow, pressed && styles.optionPressed]}
+          >
+            <Text style={styles.locationText}>
+              {locating ? 'Reading GPS...' : 'Use my current location'}
+            </Text>
+          </Pressable>
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {loading && results.length === 0 ? (
+              <ActivityIndicator color={colors.primary} style={styles.spinner} />
+            ) : null}
+
+            {!loading && results.length === 0 && !error ? (
+              <Text style={styles.hint}>No places found. Try a different name.</Text>
+            ) : null}
+
+            {results.map((place, index) => (
+              <Pressable
+                key={`${place.lat}-${place.lng}-${index}`}
+                accessibilityRole="button"
+                onPress={() => onSelect(place)}
+                style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
+              >
+                <Text style={styles.optionText} numberOfLines={1}>
+                  {place.name}
+                </Text>
+                <Text style={styles.optionLabel} numberOfLines={1}>
+                  {place.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+export default function StartJourneyScreen({ navigation }) {
+  const { userId } = useUser();
+  const [from, setFrom] = useState(null);
+  const [to, setTo] = useState(null);
+  const [pickerFor, setPickerFor] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const canFind = Boolean(from) && Boolean(to) && !submitting;
 
   const swapPlaces = () => {
     setFrom(to);
@@ -74,41 +192,22 @@ export default function StartJourneyScreen({ navigation }) {
 
   const handleFind = async () => {
     if (!canFind) return;
+
+    // Never leave the search sheet mounted while the screen is navigated away.
+    setPickerFor(null);
     setSubmitting(true);
     setError('');
+
     try {
-      const journey = await startJourney(userId || 'U-1', from, to);
+      // Coordinates make the backend plan the route on real OSM road data.
+      const journey = await startJourney(userId || 'U-1', from.name, to.name, from, to);
       navigation.navigate(ROUTES.RouteResult, { journey });
     } catch (err) {
-      setError(err?.message || 'Could not start the journey.');
+      setError(err?.message || 'Could not plan the route.');
     } finally {
       setSubmitting(false);
     }
   };
-
-  if (loading) {
-    return (
-      <ScreenContainer>
-        <LoadingView message="Loading places..." />
-      </ScreenContainer>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <ScreenContainer>
-        <ErrorView message={loadError} onRetry={loadPlaces} />
-      </ScreenContainer>
-    );
-  }
-
-  if (places.length === 0) {
-    return (
-      <ScreenContainer>
-        <EmptyView title="No places" message="The server returned no places." />
-      </ScreenContainer>
-    );
-  }
 
   return (
     <ScreenContainer scroll>
@@ -116,8 +215,8 @@ export default function StartJourneyScreen({ navigation }) {
 
       <PlaceField
         label="From"
-        value={from}
-        placeholder="Choose a starting place"
+        value={from?.name}
+        placeholder="Search a starting place"
         onPress={() => setPickerFor('from')}
       />
 
@@ -132,10 +231,15 @@ export default function StartJourneyScreen({ navigation }) {
 
       <PlaceField
         label="Destination"
-        value={to}
-        placeholder="Choose a destination"
+        value={to?.name}
+        placeholder="Search a destination"
         onPress={() => setPickerFor('to')}
       />
+
+      <Text style={styles.hint}>
+        Real places from OpenStreetMap. The route follows real streets and is chosen by our
+        Dijkstra shortest-path search.
+      </Text>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -147,30 +251,12 @@ export default function StartJourneyScreen({ navigation }) {
         style={styles.find}
       />
 
-      <Modal
+      <PlacePicker
         visible={pickerFor !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPickerFor(null)}
-      >
-        <Pressable style={styles.backdrop} onPress={() => setPickerFor(null)}>
-          <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text style={styles.sheetTitle}>Choose a place</Text>
-            <ScrollView>
-              {places.map((place) => (
-                <Pressable
-                  key={place}
-                  accessibilityRole="button"
-                  onPress={() => choosePlace(place)}
-                  style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
-                >
-                  <Text style={styles.optionText}>{place}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        title={pickerFor === 'from' ? 'Choose a starting place' : 'Choose a destination'}
+        onClose={() => setPickerFor(null)}
+        onSelect={choosePlace}
+      />
     </ScreenContainer>
   );
 }
@@ -234,6 +320,14 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.medium,
     fontFamily: typography.family,
   },
+  hint: {
+    color: colors.textMuted,
+    fontSize: typography.sizes.sm,
+    lineHeight: 20,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+    fontFamily: typography.family,
+  },
   error: {
     color: colors.danger,
     fontSize: typography.sizes.sm,
@@ -253,7 +347,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
     padding: spacing.lg,
-    maxHeight: '70%',
+    maxHeight: '80%',
   },
   sheetTitle: {
     color: colors.text,
@@ -261,6 +355,32 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.semibold,
     marginBottom: spacing.md,
     fontFamily: typography.family,
+  },
+  input: {
+    height: sizes.buttonHeight,
+    backgroundColor: colors.surface,
+    borderRadius: radius.field,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    color: colors.text,
+    fontSize: typography.sizes.md,
+    fontFamily: typography.family,
+    marginBottom: spacing.sm,
+  },
+  locationRow: {
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  locationText: {
+    color: colors.primary,
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.medium,
+    fontFamily: typography.family,
+  },
+  spinner: {
+    marginVertical: spacing.lg,
   },
   option: {
     paddingVertical: spacing.md,
@@ -273,6 +393,12 @@ const styles = StyleSheet.create({
   optionText: {
     color: colors.text,
     fontSize: typography.sizes.md,
+    fontFamily: typography.family,
+  },
+  optionLabel: {
+    color: colors.textMuted,
+    fontSize: typography.sizes.xs,
+    marginTop: 2,
     fontFamily: typography.family,
   },
 });

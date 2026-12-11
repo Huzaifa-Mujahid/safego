@@ -23,6 +23,12 @@ public class JourneyEvent
     /// <summary>Optional free-text note.</summary>
     public string? Note { get; set; }
 
+    /// <summary>GPS latitude, for LOCATION_UPDATE events sent by the device.</summary>
+    public double? Latitude { get; set; }
+
+    /// <summary>GPS longitude, for LOCATION_UPDATE events sent by the device.</summary>
+    public double? Longitude { get; set; }
+
     /// <summary>When the event happened (UTC).</summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

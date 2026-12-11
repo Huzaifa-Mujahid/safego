@@ -1,4 +1,5 @@
 using SafeGo.Api.Data;
+using SafeGo.Api.Geo;
 using SafeGo.Api.Hubs;
 using SafeGo.Api.Middleware;
 using SafeGo.Api.Persistence;
@@ -19,6 +20,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<RoadGraph>(_ => SampleGraph.Build());
 builder.Services.AddSingleton<RouteFinder>();
 builder.Services.AddSingleton<JourneyStore>();
+
+// Real-world places and routes: OpenStreetMap data, no API key.
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<PlaceSearchService>();
+builder.Services.AddSingleton<RoadRouteService>();
 
 // Persistence — Supabase in production, overridable in tests
 builder.Services.AddSingleton<IJourneyRepository, SupabaseJourneyRepository>();

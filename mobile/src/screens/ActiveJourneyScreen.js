@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RealMap } from '../components/journey/RealMap';
 import { RouteMap } from '../components/journey/RouteMap';
 import { SafetyCheckModal } from '../components/journey/SafetyCheckModal';
 import { SosButton } from '../components/journey/SosButton';
@@ -14,12 +15,15 @@ import { ScreenContainer } from '../components/ui/ScreenContainer';
 import { useJourney } from '../context/JourneyContext';
 import { ROUTES } from '../navigation/routes';
 import { getJourney, getTimeline, sendEvent } from '../services/journeyApi';
+import { distanceMeters, watchPosition } from '../services/geo';
 import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
 const POLL_INTERVAL_MS = 5000;
 const SAFETY_CHECK_INTERVAL_MS = 60000;
+const GPS_SEND_INTERVAL_MS = 20000;
+const GPS_SEND_METRES = 25;
 const SHOW_DEV_TOOLS = true;
 
 // Moves currentIndex to the furthest place seen in the timeline.
@@ -51,6 +55,8 @@ export default function ActiveJourneyScreen({ route, navigation }) {
   const [sending, setSending] = useState(false);
   const [connectionLost, setConnectionLost] = useState(false);
   const [safetyVisible, setSafetyVisible] = useState(false);
+  const [livePoint, setLivePoint] = useState(null);
+  const [gpsError, setGpsError] = useState('');
 
   const scrollRef = useRef(null);
   const indexRef = useRef(0);
@@ -58,6 +64,7 @@ export default function ActiveJourneyScreen({ route, navigation }) {
   const safetyRef = useRef(false);
   const sendingRef = useRef(false);
   const lastTimelineCount = useRef(0);
+  const lastGpsSend = useRef({ at: 0, lat: null, lng: null });
 
   useEffect(() => {
     indexRef.current = currentIndex;
@@ -160,6 +167,51 @@ export default function ActiveJourneyScreen({ route, navigation }) {
 
     return () => clearInterval(id);
   }, [openSafetyCheck]);
+
+  // Live GPS: watch the device position and stream it to the backend as
+  // LOCATION_UPDATE events (at most every 25 m or every 20 s).
+  useEffect(() => {
+    if (!journeyId) return undefined;
+
+    let active = true;
+    let subscription = null;
+
+    (async () => {
+      try {
+        subscription = await watchPosition(
+          (point) => {
+            if (!active) return;
+
+            setLivePoint(point);
+            setGpsError('');
+
+            const previous = lastGpsSend.current;
+            const moved =
+              previous.lat === null ? Number.POSITIVE_INFINITY : distanceMeters(previous, point);
+            const elapsed = Date.now() - previous.at;
+
+            if (moved >= GPS_SEND_METRES || elapsed >= GPS_SEND_INTERVAL_MS) {
+              lastGpsSend.current = { at: Date.now(), lat: point.lat, lng: point.lng };
+              sendEvent(journeyId, 'LOCATION_UPDATE', currentPlace(), null, point).catch(() => {
+                // A dropped GPS event must never block the journey screen.
+              });
+            }
+          },
+          (error) => {
+            if (active) setGpsError(error?.message || 'Could not read the GPS.');
+          }
+        );
+      } catch (error) {
+        if (active) setGpsError(error?.message || 'Could not start GPS tracking.');
+      }
+    })();
+
+    return () => {
+      active = false;
+      subscription?.remove?.();
+    };
+    // currentPlace reads from a ref, so journeyId is the only real dependency.
+  }, [journeyId]);
 
   // Auto scroll the timeline to the newest event.
   useEffect(() => {
@@ -268,8 +320,22 @@ export default function ActiveJourneyScreen({ route, navigation }) {
 
   const status = journey.status || 'ACTIVE';
   const routePlaces = journey.route || [];
+  const geometry = Array.isArray(journey.geometry) ? journey.geometry : [];
+  const hasRealRoute = geometry.length > 1;
   const isCompleted = status === 'COMPLETED';
   const isSos = status === 'SOS';
+
+  const destinationPoint = journey.destinationPoint;
+  const remainingMetres =
+    livePoint && destinationPoint ? Math.round(distanceMeters(livePoint, destinationPoint)) : null;
+
+  const gpsLine = gpsError
+    ? gpsError
+    : livePoint
+      ? `Live GPS ${livePoint.lat.toFixed(5)}, ${livePoint.lng.toFixed(5)}${
+          remainingMetres !== null ? ` · ${(remainingMetres / 1000).toFixed(2)} km to destination` : ''
+        }`
+      : 'Waiting for GPS...';
 
   return (
     <ScreenContainer>
@@ -279,10 +345,15 @@ export default function ActiveJourneyScreen({ route, navigation }) {
             <Text style={styles.eta}>{journey.etaMinutes} min</Text>
             <StatusBadge status={status} />
           </View>
-          <RouteMap route={routePlaces} currentIndex={currentIndex} />
+          {hasRealRoute ? (
+            <RealMap route={geometry} live={livePoint} height={220} />
+          ) : (
+            <RouteMap route={routePlaces} currentIndex={currentIndex} />
+          )}
           <Text style={styles.routeText}>
             {journey.start} to {journey.destination}
           </Text>
+          <Text style={[styles.gpsText, gpsError ? styles.gpsError : null]}>{gpsLine}</Text>
         </Card>
 
         {connectionLost ? (
@@ -309,7 +380,11 @@ export default function ActiveJourneyScreen({ route, navigation }) {
           </Card>
         ) : (
           <View style={styles.actions}>
-            <Button title="Next place" onPress={handleNextPlace} disabled={sending} />
+            <Button
+              title={hasRealRoute ? "I've arrived" : 'Next place'}
+              onPress={handleNextPlace}
+              disabled={sending}
+            />
             <Button
               title="I'm safe"
               variant="secondary"
@@ -366,6 +441,14 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: typography.sizes.sm,
     fontFamily: typography.family,
+  },
+  gpsText: {
+    color: colors.textMuted,
+    fontSize: typography.sizes.xs,
+    fontFamily: typography.family,
+  },
+  gpsError: {
+    color: colors.warning,
   },
   banner: {
     borderRadius: radius.field,

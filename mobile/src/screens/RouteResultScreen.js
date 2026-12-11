@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { RealMap } from '../components/journey/RealMap';
 import { RouteMap } from '../components/journey/RouteMap';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -37,6 +38,9 @@ export default function RouteResultScreen({ route, navigation }) {
     );
   }
 
+  const geometry = Array.isArray(journey.geometry) ? journey.geometry : [];
+  const hasRealMap = geometry.length > 1;
+
   const handleStart = async () => {
     setSubmitting(true);
     setError('');
@@ -55,17 +59,32 @@ export default function RouteResultScreen({ route, navigation }) {
     <ScreenContainer scroll>
       <Card style={styles.etaCard}>
         <Text style={styles.eta}>{journey.etaMinutes} min</Text>
-        <Text style={styles.etaLabel}>Estimated travel time</Text>
+        <Text style={styles.etaLabel}>
+          {hasRealMap ? 'Estimated walking time' : 'Estimated travel time'}
+        </Text>
       </Card>
 
       <View style={styles.map}>
-        <RouteMap route={journey.route} />
+        {hasRealMap ? (
+          <RealMap route={geometry} height={220} />
+        ) : (
+          <RouteMap route={journey.route} />
+        )}
       </View>
 
       <Card style={styles.metaCard}>
         <MetaRow label="From" value={journey.start} />
         <View style={styles.divider} />
         <MetaRow label="To" value={journey.destination} />
+        {journey.distanceMeters > 0 ? (
+          <>
+            <View style={styles.divider} />
+            <MetaRow
+              label="Distance"
+              value={`${(journey.distanceMeters / 1000).toFixed(2)} km`}
+            />
+          </>
+        ) : null}
       </Card>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}

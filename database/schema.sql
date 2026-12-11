@@ -46,3 +46,19 @@ create table if not exists trusted_contacts (
 alter table journeys enable row level security;
 alter table journey_events enable row level security;
 alter table trusted_contacts enable row level security;
+
+-- -----------------------------------------------------------------------------
+-- Real-map journeys (OpenStreetMap geometry, chosen by our Dijkstra)
+-- Safe to run on an existing database: every statement is idempotent.
+-- -----------------------------------------------------------------------------
+alter table journeys add column if not exists distance_meters integer;
+alter table journeys add column if not exists start_lat      double precision;
+alter table journeys add column if not exists start_lng      double precision;
+alter table journeys add column if not exists dest_lat       double precision;
+alter table journeys add column if not exists dest_lng       double precision;
+alter table journeys add column if not exists route_geometry jsonb; -- [[lat,lng], ...]
+
+-- GPS coordinates attached to a LOCATION_UPDATE event
+alter table journey_events add column if not exists latitude  double precision;
+alter table journey_events add column if not exists longitude double precision;
+

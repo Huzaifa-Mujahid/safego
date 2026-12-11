@@ -29,7 +29,7 @@ public class EventsController : ControllerBase
 
         // JourneyNotFoundException is turned into a 404 by the global error handler.
         var journeyEvent = await _service.SubmitAsync(
-            journeyId, req.EventType, req.Place, req.Note);
+            journeyId, req.EventType, req.Place, req.Note, req.Latitude, req.Longitude);
 
         return Accepted(new
         {

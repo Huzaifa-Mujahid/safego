@@ -14,4 +14,12 @@ public class SubmitEventRequest
 
     /// <summary>Optional free-text note.</summary>
     public string? Note { get; set; }
+
+    /// <summary>Optional GPS latitude of the device when the event happened.</summary>
+    [Range(-90, 90, ErrorMessage = "latitude must be between -90 and 90.")]
+    public double? Latitude { get; set; }
+
+    /// <summary>Optional GPS longitude of the device when the event happened.</summary>
+    [Range(-180, 180, ErrorMessage = "longitude must be between -180 and 180.")]
+    public double? Longitude { get; set; }
 }

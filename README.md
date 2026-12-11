@@ -137,6 +137,16 @@ python run_analysis.py
   (`EXPO_PUBLIC_API_URL=http://192.168.1.5:5000`) and keep phone and laptop on the same Wi-Fi.
 - Android emulator uses `http://10.0.2.2:5000`.
 - Windows may ask to allow port `5000` in the firewall: allow it for private networks.
+- **Test on the laptop instead of a phone:** use `EXPO_PUBLIC_API_URL=http://localhost:5000`
+  and run `npx expo start --web` (opens the same app at `http://localhost:8081`).
+
+### Real map data (OpenStreetMap, no API key)
+
+Place search uses Nominatim and road geometry uses OSRM, both from OpenStreetMap. They are
+called by the backend (`PlaceSearchService`, `RoadRouteService`), so the app still talks to one
+API. The route itself is chosen by our `RouteFinder` (Dijkstra) over the sampled road graph —
+no Google Directions call. If OSRM is unreachable the API falls back to a straight line, so a
+demo never breaks completely.
 
 ### Tests
 
@@ -230,6 +240,7 @@ All phases are implemented and pushed to `main`.
 | 5 | Python synthetic data, cleaning, EDA, 8 charts, dashboard API | ✅ Done |
 | 6 | Mobile journey flow, history + dashboard on the real API | ✅ Done |
 | 7 | SignalR live alert, latency log, `run_all` scripts, final polish | ✅ Done |
+| 8 | Real places + OpenStreetMap routes (Dijkstra on road graph), live GPS dot | ✅ Done |
 
 ---
 

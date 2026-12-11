@@ -28,7 +28,9 @@ public class EventService
         string journeyId,
         string eventType,
         string? place = null,
-        string? note = null)
+        string? note = null,
+        double? latitude = null,
+        double? longitude = null)
     {
         if (!_store.Exists(journeyId))
             throw new JourneyNotFoundException(journeyId);
@@ -42,6 +44,8 @@ public class EventService
             Priority = EventPriorityMap.FromEventType(normalized),
             Place = string.IsNullOrWhiteSpace(place) ? null : place.Trim(),
             Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
+            Latitude = latitude,
+            Longitude = longitude,
             CreatedAt = DateTime.UtcNow,
         };
 
