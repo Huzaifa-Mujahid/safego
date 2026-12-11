@@ -26,6 +26,30 @@ import { typography } from '../theme/typography';
 const LOCAL_DEBOUNCE_MS = 150;
 const REMOTE_DEBOUNCE_MS = 650;
 
+/**
+ * Adds a readable name to a GPS point. The coordinates themselves are kept
+ * exactly as read, so routing starts where the traveller really is.
+ */
+async function describePoint(point) {
+  const base = {
+    name: 'My location',
+    label: `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`,
+    lat: point.lat,
+    lng: point.lng,
+  };
+
+  try {
+    const named = await reverseGeocode(point.lat, point.lng);
+    if (named && named.name) {
+      return { ...base, name: named.name, label: named.label || base.label };
+    }
+  } catch {
+    // A name is a bonus; the coordinates are already usable.
+  }
+
+  return base;
+}
+
 function PlaceField({ label, value, placeholder, onPress }) {
   return (
     <View style={styles.fieldBlock}>
@@ -132,25 +156,7 @@ function PlacePicker({ visible, title, onClose, onSelect }) {
 
     try {
       const point = await getCurrentPosition();
-
-      // Keep the exact GPS point, but borrow a readable name for it.
-      let place = {
-        name: 'My location',
-        label: `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`,
-        lat: point.lat,
-        lng: point.lng,
-      };
-
-      try {
-        const named = await reverseGeocode(point.lat, point.lng);
-        if (named && named.name) {
-          place = { ...place, name: named.name, label: named.label || place.label };
-        }
-      } catch {
-        // Coordinates are still usable, so a name is a bonus, not a requirement.
-      }
-
-      onSelect(place);
+      onSelect(await describePoint(point));
     } catch (err) {
       setError(err?.message || 'Could not read your location.');
     } finally {
@@ -247,7 +253,31 @@ export default function StartJourneyScreen({ navigation }) {
   const [to, setTo] = useState(null);
   const [pickerFor, setPickerFor] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [locatingStart, setLocatingStart] = useState(false);
   const [error, setError] = useState('');
+
+  // Like a taxi app: fill "From" with the current place as soon as the screen
+  // opens. The traveller can still tap the field and pick something else.
+  useEffect(() => {
+    let active = true;
+    setLocatingStart(true);
+
+    (async () => {
+      try {
+        const point = await getCurrentPosition();
+        const place = await describePoint(point);
+        if (active) setFrom((current) => current ?? place);
+      } catch {
+        // Permission denied or no GPS: searching still works.
+      } finally {
+        if (active) setLocatingStart(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const canFind = Boolean(from) && Boolean(to) && !submitting;
 
@@ -287,7 +317,7 @@ export default function StartJourneyScreen({ navigation }) {
 
       <PlaceField
         label="From"
-        value={from?.name}
+        value={from?.name || (locatingStart ? 'Finding your location...' : '')}
         placeholder="Search a starting place"
         onPress={() => setPickerFor('from')}
       />
