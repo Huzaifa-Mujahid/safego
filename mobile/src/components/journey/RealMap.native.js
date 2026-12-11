@@ -3,8 +3,9 @@ import { WebView } from 'react-native-webview';
 import { buildMapHtml } from './mapHtml';
 
 /**
- * OpenStreetMap view for iOS/Android.
- * Same Leaflet page as the web build, rendered inside a WebView.
+ * Journey map for iOS/Android.
+ * The same page as the web build (Mapbox when a token is configured, plain
+ * OpenStreetMap otherwise), rendered inside a WebView.
  * Live GPS updates are injected as JavaScript calls, so no reload is needed.
  */
 export function RealMap({ route = [], live = null, height = 240 }) {

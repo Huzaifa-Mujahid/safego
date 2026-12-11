@@ -140,22 +140,43 @@ python run_analysis.py
 - **Test on the laptop instead of a phone:** use `EXPO_PUBLIC_API_URL=http://localhost:5000`
   and run `npx expo start --web` (opens the same app at `http://localhost:8081`).
 
-### Real map data (OpenStreetMap, no API key)
+### Map, place search and routing
 
-Place search and road geometry come from OpenStreetMap, all called by the backend, so the app
-still talks to one API:
+Three separate jobs, three separate tools:
+
+| Concern | Service | Why |
+|---|---|---|
+| Map display | Mapbox GL (`EXPO_PUBLIC_MAPBOX_TOKEN`) | the polished look; falls back to OpenStreetMap tiles if the token is missing or rejected |
+| Place search / reverse geocoding | OpenStreetMap: Nominatim + Photon, called by the backend | free, no key, real coordinates |
+| **Route choice (the DSA part)** | **our `RouteFinder` (Dijkstra) over the road graph** | the algorithm we are graded on |
+
+Mapbox is only ever asked to *draw* the polyline the backend sends. The app never calls Mapbox
+Directions, so the path is chosen by our own Dijkstra shortest-path search, not by a vendor API.
+
+Enable the Mapbox map:
+
+```bash
+# mobile/.env
+EXPO_PUBLIC_MAPBOX_TOKEN=pk.your_public_token
+EXPO_PUBLIC_MAPBOX_STYLE=mapbox://styles/mapbox/streets-v12   # optional
+```
+
+then restart with `npx expo start -c` (Expo inlines `EXPO_PUBLIC_*` at bundle time). Leave the
+token empty to keep the plain OpenStreetMap map. Restrict the token to your own URLs in the
+Mapbox dashboard; a public `pk.` token is designed to ship inside an app.
+
+Place search details:
 
 | Concern | Service | Fallback |
 |---|---|---|
-| Typeahead | built-in index, 33 verified landmarks in 7 cities (`LocalPlaces`) | — |
+| Typeahead | built-in index, 34 verified landmarks in 7 cities (`LocalPlaces`) | — |
 | Search | Nominatim (1 request/second, 10 min cache) | Photon, then the built-in index |
 | GPS point -> name | Nominatim reverse geocoding | nearest built-in landmark |
 | Road geometry | OSRM | straight line between the two points |
 
 Nominatim and Photon run at the same time; the first useful answer wins, so one slow public
-server cannot empty the picker. The route itself is chosen by our `RouteFinder` (Dijkstra) over
-the sampled road graph — no Google Directions call. If OSRM is unreachable the API falls back to
-a straight line, so a demo never breaks completely.
+server cannot empty the picker. If OSRM is unreachable the API falls back to a straight line, so
+a demo never breaks completely — and if Mapbox is unreachable the map falls back to OSM tiles.
 
 ### Tests
 

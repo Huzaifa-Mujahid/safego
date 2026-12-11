@@ -2,9 +2,12 @@ import { createElement, useCallback, useEffect, useMemo, useRef } from 'react';
 import { buildMapHtml } from './mapHtml';
 
 /**
- * OpenStreetMap view for the web build.
- * Leaflet runs inside an iframe, so live GPS updates are posted as messages
- * instead of rebuilding the map (which would make it flicker).
+ * Journey map for the web build.
+ * The page inside the iframe draws with Mapbox when EXPO_PUBLIC_MAPBOX_TOKEN is
+ * set (and with OpenStreetMap otherwise). It is only a renderer: the route is
+ * the geometry our Dijkstra chose on the backend.
+ * Live GPS updates are posted as messages instead of rebuilding the map, which
+ * would make it flicker.
  */
 export function RealMap({ route = [], live = null, height = 240 }) {
   const frameRef = useRef(null);

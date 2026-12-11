@@ -175,7 +175,7 @@ safego/
 | `LoginScreen` | Enter name/user ID (simple, stored in `UserContext`) | none |
 | `HomeScreen` | Entry point: Start journey, History, Dashboard | `GET /api/places` |
 | `StartJourneyScreen` | Search real places (OpenStreetMap) and pick start + destination | `GET /api/geo/search`, `POST /api/journeys` |
-| `RouteResultScreen` | Show the real road route on an OpenStreetMap view, ETA and distance, confirm start | (data from previous call) |
+| `RouteResultScreen` | Show the real road route on the map (Mapbox, else OpenStreetMap), ETA and distance, confirm start | (data from previous call) |
 | `ActiveJourneyScreen` | Live journey: map with the live GPS dot, **I'm Safe**, **SOS**, event timeline | `POST /api/journeys/{id}/events`, `GET /api/journeys/{id}`, `GET /api/journeys/{id}/timeline` |
 | `SafetyCheckModal` | "Are you okay?" prompt (Yes / No / SOS) | `POST /api/journeys/{id}/events` |
 | `HistoryScreen` | Past journeys, sort, search by date and place | `GET /api/journeys?userId=...` |
@@ -197,10 +197,16 @@ safego/
 - Screens show friendly messages (e.g. "No route found", "Server not reachable, check Wi-Fi").
 
 ### 5.6 Route drawing
-When a journey is planned on real coordinates, the route is drawn on an **OpenStreetMap**
-view (Leaflet inside an iframe on web, a WebView on iOS/Android, `RealMap.*.js`).
-Tiles and geometry come from OpenStreetMap; the **path itself is still chosen by
-`RouteFinder` (Dijkstra)** over a graph built from the sampled road geometry.
+When a journey is planned on real coordinates, the route is drawn on a map
+(`RealMap.web.js` = iframe, `RealMap.native.js` = WebView, page built by `mapHtml.js`).
+
+- **Mapbox GL** draws the map when `EXPO_PUBLIC_MAPBOX_TOKEN` is set. It only receives a
+  GeoJSON polyline; no Mapbox Directions API is called.
+- If the token is missing, rejected, or WebGL/CDN is unavailable, the same page falls back to
+  **Leaflet + OpenStreetMap** raster tiles (a small banner says so), so the map is never blank.
+- The **path itself is still chosen by `RouteFinder` (Dijkstra)** over a graph built from the
+  sampled road geometry. Mapbox is a renderer, not a router.
+
 Journeys that use the built-in sample graph keep the original `react-native-svg`
 node diagram (`RouteMap.js`), which is also the fallback if the map cannot load.
 
